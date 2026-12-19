@@ -1,0 +1,397 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Dialog, ToggleGroup } from 'radix-ui'
+import { CircleHelp, Loader2, Search, X } from 'lucide-react'
+import { logEvent } from '@/db/repositories'
+import { useNotes, useTags } from '@/db/hooks'
+import type { TagWithCount } from '@/db/hooks'
+import {
+  search as apiSearch,
+  type SearchHit,
+  type SearchMode,
+  type TagHit,
+} from '@/engine/api'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { errorMessage, showError } from '../lib/actions'
+import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
+import { useUiStore } from '../store'
+import { Kbd, ProgressBar } from './primitives'
+
+const MODES: SearchMode[] = ['keyword', 'semantic', 'hybrid']
+
+function ScoreBars({ parts }: { parts: SearchHit['parts'] }) {
+  const entries = [
+    { label: 'sem', value: parts.sem },
+    { label: 'kw', value: parts.kw },
+    { label: 'tag', value: parts.tag },
+  ].filter((entry): entry is { label: string; value: number } => typeof entry.value === 'number')
+
+  if (!entries.length) {
+    return <span className="text-[10px] text-muted-foreground">no scores</span>
+  }
+
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+      {entries.map((entry) => (
+        <span key={entry.label} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <span className="w-5 tabular-nums">{entry.label}</span>
+          <span className="h-1 w-14 overflow-hidden rounded-full bg-muted">
+            <span
+              className="block h-full rounded-full bg-primary"
+              style={{ width: `${Math.min(100, Math.max(0, entry.value * 100))}%` }}
+            />
+          </span>
+          <span className="w-7 tabular-nums">{entry.value.toFixed(2)}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function SearchPalette() {
+  const navigate = useNavigate()
+  const notes = useNotes()
+  const tags = useTags()
+  const engine = useEngineStatus()
+
+  const open = useUiStore((state) => state.paletteOpen)
+  const setOpen = useUiStore((state) => state.setPaletteOpen)
+  const query = useUiStore((state) => state.paletteQuery)
+  const setQuery = useUiStore((state) => state.setPaletteQuery)
+  const mode = useUiStore((state) => state.mode)
+  const setMode = useUiStore((state) => state.setMode)
+  const debug = useUiStore((state) => state.debug)
+  const setDebug = useUiStore((state) => state.setDebug)
+
+  const [hits, setHits] = useState<SearchHit[]>([])
+  const [tagHits, setTagHits] = useState<TagHit[]>([])
+  const [ms, setMs] = useState(0)
+  const [active, setActive] = useState(0)
+  const [searching, setSearching] = useState(false)
+  const [provisional, setProvisional] = useState(false)
+
+  const seqRef = useRef(0)
+  const startRef = useRef<number | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const noteById = useMemo(() => new Map((notes ?? []).map((note) => [note.id, note])), [notes])
+  const tagById = useMemo(() => new Map((tags ?? []).map((tag) => [tag.id, tag])), [tags])
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const typed = query.trim()
+
+    if (!typed) {
+      // The input handler clears results when the query becomes empty.
+      seqRef.current += 1
+      return
+    }
+
+    const seq = ++seqRef.current
+    if (startRef.current === null) {
+      startRef.current = Date.now()
+      void logEvent('search_start', { mode, ts: startRef.current })
+    }
+    queueMicrotask(() => setSearching(true))
+
+    let cancelled = false
+    let finalDone = false
+    const timer = window.setTimeout(() => {
+      void apiSearch(typed, { mode: 'keyword', limit: 20, useTags: true }, seq)
+        .then((result) => {
+          if (cancelled || seq !== seqRef.current || finalDone) return
+          setHits(result.hits)
+          setTagHits(result.tagHits)
+          setMs(result.ms)
+          setActive(0)
+          setProvisional(mode !== 'keyword')
+          setSearching(mode === 'keyword')
+        })
+        .catch((error: unknown) => {
+          if (cancelled || seq !== seqRef.current) return
+          showError(errorMessage(error, 'Keyword search failed'))
+          setSearching(false)
+        })
+
+      if (mode !== 'keyword') {
+        void apiSearch(typed, { mode, limit: 20, useTags: true }, seq)
+          .then((result) => {
+            if (cancelled || seq !== seqRef.current) return
+            finalDone = true
+            setHits(result.hits)
+            setTagHits(result.tagHits)
+            setMs(result.ms)
+            setActive(0)
+            setProvisional(false)
+            setSearching(false)
+          })
+          .catch((error: unknown) => {
+            if (cancelled || seq !== seqRef.current) return
+            showError(errorMessage(error, 'Search failed'))
+            setSearching(false)
+          })
+      }
+    }, 120)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [open, query, mode])
+
+  function clearResults() {
+    seqRef.current += 1
+    setHits([])
+    setTagHits([])
+    setMs(0)
+    setActive(0)
+    setSearching(false)
+    setProvisional(false)
+  }
+
+  function closePalette() {
+    clearResults()
+    startRef.current = null
+    setOpen(false)
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (next) setOpen(true)
+    else closePalette()
+  }
+
+  function handleQueryChange(next: string) {
+    setQuery(next)
+    if (!next.trim()) clearResults()
+  }
+
+  function applyTagFilter(name: string) {
+    const withoutTag = query
+      .replace(/(?:^|\s)#[\w-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    setQuery(withoutTag ? `#${name} ${withoutTag}` : `#${name}`)
+    inputRef.current?.focus()
+  }
+
+  async function openResult(index: number) {
+    const hit = hits[index]
+    if (!hit) return
+    const started = startRef.current
+    await logEvent('search_open', {
+      noteId: hit.noteId,
+      rank: index + 1,
+      ms: started ? Date.now() - started : 0,
+      mode,
+      queryLength: query.length,
+    })
+    closePalette()
+    navigate(`/n/${hit.noteId}`)
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((index) => Math.min(index + 1, Math.max(0, hits.length - 1)))
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((index) => Math.max(index - 1, 0))
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      void openResult(active)
+    }
+  }
+
+  const percent = statusPercent(engine.progress)
+
+  return (
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <Dialog.Content className="fixed left-1/2 top-[12vh] z-50 flex w-[min(640px,94vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border bg-popover shadow-2xl outline-none">
+          <Dialog.Title className="sr-only">Search notes</Dialog.Title>
+          <Dialog.Description className="sr-only">
+            Search your notes by keyword or meaning.
+          </Dialog.Description>
+
+          <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2.5">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(event) => handleQueryChange(event.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Search notes…"
+              aria-label="Search query"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+            {searching ? (
+              <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setDebug(!debug)}
+              aria-label="Toggle debug scores"
+              aria-pressed={debug}
+              title="Debug scores"
+              className={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded border text-xs text-muted-foreground',
+                debug && 'border-primary bg-primary/10 font-semibold text-primary',
+              )}
+            >
+              ?
+            </button>
+            <Dialog.Close asChild>
+              <Button variant="ghost" size="icon-xs" aria-label="Close search">
+                <X />
+              </Button>
+            </Dialog.Close>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
+            <ToggleGroup.Root
+              type="single"
+              value={mode}
+              onValueChange={(value) => {
+                if (value) setMode(value as SearchMode)
+              }}
+              className="flex gap-1 rounded-md bg-muted p-0.5"
+            >
+              {MODES.map((value) => (
+                <ToggleGroup.Item
+                  key={value}
+                  value={value}
+                  className="rounded px-2.5 py-1 text-[11px] capitalize text-muted-foreground outline-none hover:bg-background/60 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+                >
+                  {value}
+                </ToggleGroup.Item>
+              ))}
+            </ToggleGroup.Root>
+            {provisional ? (
+              <span className="text-[10px] text-muted-foreground">keyword preview…</span>
+            ) : null}
+          </div>
+
+          {!engine.modelReady ? (
+            <div className="shrink-0 border-b bg-muted/40 px-3 py-2">
+              <div className="flex items-center justify-between text-[11px] font-medium">
+                <span>Keyword only — model loading</span>
+                <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
+              </div>
+              <ProgressBar className="mt-1.5" value={percent} />
+            </div>
+          ) : null}
+
+          {tagHits.length > 0 ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Tags
+              </span>
+              {tagHits.slice(0, 3).map((hit) => {
+                const tag = tagById.get(hit.tagId)
+                if (!tag) return null
+                return (
+                  <button
+                    key={hit.tagId}
+                    type="button"
+                    onClick={() => applyTagFilter(tag.name)}
+                    className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+                  >
+                    #{tag.name}
+                    <span className="ml-1 opacity-60">{hit.noteCount}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+
+          <div role="listbox" className="max-h-[46vh] min-h-28 overflow-y-auto p-1.5">
+            {!query.trim() ? (
+              <div className="flex h-24 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground">
+                <CircleHelp className="size-5" />
+                <p>Search by a word, a phrase, or a half-remembered idea.</p>
+                <p className="text-[10px]">Prefix with #tag to filter by tag.</p>
+              </div>
+            ) : hits.length === 0 && !searching ? (
+              <p className="px-3 py-8 text-center text-xs text-muted-foreground">
+                No results for “{query.trim()}”.
+              </p>
+            ) : (
+              hits.map((hit, index) => {
+                const note = noteById.get(hit.noteId)
+                const matchedTags = hit.matchedTagIds
+                  .map((id) => tagById.get(id))
+                  .filter((tag): tag is TagWithCount => Boolean(tag))
+
+                return (
+                  <div
+                    key={hit.noteId}
+                    role="option"
+                    aria-selected={index === active}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => void openResult(index)}
+                    className={cn(
+                      'cursor-pointer rounded-md px-2.5 py-2',
+                      index === active && 'bg-accent text-accent-foreground',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-medium">
+                        {note?.title || 'Untitled'}
+                      </span>
+                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                        {hit.score.toFixed(2)}
+                      </span>
+                    </div>
+                    {/* Snippet HTML is generated by our own search engine (it only adds <mark>). */}
+                    <p
+                      className="mt-0.5 line-clamp-2 text-xs text-muted-foreground [&_mark]:rounded [&_mark]:bg-primary/20 [&_mark]:text-foreground"
+                      dangerouslySetInnerHTML={{ __html: hit.snippet }}
+                    />
+                    {matchedTags.length > 0 ? (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {matchedTags.slice(0, 4).map((tag) => (
+                          <button
+                            key={tag.id}
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              applyTagFilter(tag.name)
+                            }}
+                            className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                          >
+                            #{tag.name}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    {debug ? <ScoreBars parts={hit.parts} /> : null}
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
+            <span className="tabular-nums">
+              {hits.length} results, {ms} ms, {mode}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Kbd>↑↓</Kbd> navigate
+              <Kbd>↵</Kbd> open
+              <Kbd>esc</Kbd> close
+            </span>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
