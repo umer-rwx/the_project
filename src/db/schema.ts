@@ -1,0 +1,10 @@
+  notes:      'id, updatedAt',
+  chunks:     'id, noteId, [noteId+idx], hash',
+  tags:       'id, &name, parentId',
+  noteTags:   '[noteId+tagId], noteId, tagId',
+  noteLinks:  '[fromId+toId], fromId, toId',
+  rejections: '[noteId+tagId]',
+  dismissals: 'key',
+  events:     '++id, type, ts',
+  settings:   'key',
+});
