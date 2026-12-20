@@ -55,7 +55,7 @@ function Shell() {
         </Routes>
       </main>
       <SearchPalette />
-      <Toaster richColors position="bottom-right" closeButton />
+      <Toaster visibleToasts={1} richColors position="bottom-right" closeButton />
     </div>
   )
 }

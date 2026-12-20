@@ -4,10 +4,10 @@ import { Popover } from 'radix-ui'
 import { Plus, Tag as TagIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  applyTag,
   createTag,
   matchTagName,
 } from '@/engine/api'
+import { addManualTag } from '../lib/tagSuggestions'
 import { useNoteTags } from '@/db/hooks'
 import { slugify } from '@/lib/text'
 import { scheduleMatch, tagRows, type TagRow } from '../lib/tagMatching'
@@ -60,11 +60,10 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
     setBusy(true)
     try {
       const tag = row.kind === 'create' ? await createTag(row.name) : row.tag
-      if (assigned.some(item => item.tagId === tag.id)) {
-        toast.info('Tag already applied')
+      if (!await addManualTag(noteId, tag.id)) {
+        toast.info('Tag already applied or note unavailable')
         return
       }
-      await applyTag(noteId, tag.id, 'manual')
       toast.success(`Tagged #${tag.name}`)
       changeOpen(false)
     } catch (error) {

@@ -1,18 +1,25 @@
-﻿import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+﻿import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AlertDialog } from 'radix-ui'
-import { ArrowLeft, FileText, Loader2, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, FileText, Loader2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { saveNote } from '@/db/repositories'
 import { useNote, useNoteTags, useNotes } from '@/db/hooks'
-import { indexNote, removeNote, removeTag } from '@/engine/api'
+import { indexNote, type TagSuggestion } from '@/engine/api'
+import type { Note, NoteTag } from '@/types'
+import { hashText } from '@/lib/text'
+import { changeAssignedTag, deleteAfterTags } from '../lib/tagSuggestions'
+import { TagSuggestions } from '../components/TagSuggestions'
+import { SuggestionWhy } from '../components/SuggestionWhy'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { RelatedNotes } from '../components/RelatedNotes'
+import { WikilinkEditor, type LinkEditor } from '../components/WikilinkEditor'
+import { linkTargets } from '../lib/wikilinks'
 import { errorMessage, showError } from '../lib/actions'
 import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
-import { editorSession, flushEditors, type Draft } from '../lib/editorSession'
+import { editorSession, flushEditors } from '../lib/editorSession'
 import { AddTagPopover } from '../components/AddTagPopover'
-import { Badge, Card, Input, Kbd, Textarea } from '../components/primitives'
+import { Badge, Input, Kbd } from '../components/primitives'
 
 const labels = {
   idle: 'All changes saved', saving: 'Saving...', saved: 'Saved',
@@ -39,20 +46,31 @@ export function EditorRoute() {
       </div>
     )
   }
-  return <Editor key={id} noteId={id} initial={note} />
+  return <Editor key={id} noteId={id} initial={note} notes={notes} />
 }
 
-function Editor({ noteId, initial }: { noteId: string; initial: Draft }) {
+function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; notes?: Note[] }) {
   const navigate = useNavigate()
   const noteTags = useNoteTags(noteId)
   const engine = useEngineStatus()
   const [session] = useState(() => editorSession(noteId, initial, {
-    save: saveNote, index: indexNote, remove: removeNote, report: showError,
+    save: saveNote, index: indexNote, remove: deleteAfterTags, report: showError,
   }))
-  const { draft, status: saveState } = useSyncExternalStore(session.subscribe, session.read)
+  const snapshot = useSyncExternalStore(session.subscribe, session.read)
+  const { draft, status: saveState } = snapshot
+  const [reasons, setReasons] = useState<Record<string, TagSuggestion>>({})
+  const onAuto = useCallback((item: TagSuggestion) => {
+    const id = item.tagId
+    if (id) setReasons(previous => ({ ...previous, [id]: item }))
+  }, [])
+  const isCurrent = useCallback(() => session.read() === snapshot, [session, snapshot])
+  // A reopened note may still be waiting for startup indexing.
+  const indexed = saveState === 'indexed' || (saveState === 'idle' && initial.embedding &&
+    initial.textHash === hashText(draft.title + '\n' + draft.body))
   const deleting = saveState === 'deleting' || saveState === 'deleted'
   const [confirming, setConfirming] = useState(false)
-  const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const bodyRef = useRef<LinkEditor>(null)
+  const targets = linkTargets(notes ?? [], noteId, draft.title)
 
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
@@ -83,19 +101,13 @@ function Editor({ noteId, initial }: { noteId: string; initial: Draft }) {
     }
   }
 
-  useEffect(() => {
-    const element = bodyRef.current
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.max(240, element.scrollHeight)}px`
-  }, [draft.body])
-
-  async function removeTagFromNote(tagId: string, auto: boolean) {
+  async function updateTag(row: NoteTag, action: 'confirm' | 'remove') {
     try {
-      await removeTag(noteId, tagId, auto ? { reject: true } : undefined)
-      toast.success(auto ? 'Auto tag rejected' : 'Tag removed')
+      if (!await changeAssignedTag(row, action)) return
+      if (action === 'confirm') toast.success('Tag confirmed')
+      else toast.success(row.source === 'auto' ? 'Auto tag rejected' : 'Tag removed')
     } catch (error) {
-      showError(errorMessage(error, 'Could not remove tag'), () => void removeTagFromNote(tagId, auto))
+      showError(errorMessage(error, 'Could not update tag'), () => void updateTag(row, action))
     }
   }
 
@@ -173,10 +185,20 @@ function Editor({ noteId, initial }: { noteId: string; initial: Draft }) {
                   return (
                     <Badge key={row.tagId} variant={auto ? 'dashed' : 'solid'} className="pr-1">
                       #{row.tag.name}
-                      {auto ? <span className="text-[10px] opacity-70">auto</span> : null}
+                      {auto && (
+                        <>
+                          <span className="text-[10px] opacity-70">auto</span>
+                          {reasons[row.tagId] && <SuggestionWhy item={reasons[row.tagId]} />}
+                          <button type="button" aria-label={`Confirm #${row.tag.name}`}
+                            className="rounded-full p-0.5 hover:bg-black/10"
+                            onClick={() => void updateTag(row, 'confirm')}>
+                            <Check className="size-3" />
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
-                        onClick={() => void removeTagFromNote(row.tagId, auto)}
+                        onClick={() => void updateTag(row, 'remove')}
                         aria-label={`Remove tag ${row.tag.name}`}
                         className="ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
                       >
@@ -188,34 +210,36 @@ function Editor({ noteId, initial }: { noteId: string; initial: Draft }) {
                 <AddTagPopover noteId={noteId} />
               </div>
 
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Tag suggestions arrive with the next day's work.
-              </p>
+              {indexed && engine.modelReady && (
+                <TagSuggestions noteId={noteId} title={draft.title} isCurrent={isCurrent}
+                  restoredEmbedding={saveState === 'idle' ? initial.embedding : undefined} onAuto={onAuto} />
+              )}
 
-              <Textarea
-                ref={bodyRef}
-                value={draft.body}
-                onChange={(event) => session.edit({ body: event.target.value })}
-                placeholder="Write something. Use [[ to link another note."
-                aria-label="Note body"
-                className="mt-5 min-h-60 resize-none overflow-hidden border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
-              />
+              <WikilinkEditor ref={bodyRef} body={draft.body} targets={targets}
+                onEdit={body => session.edit({ body })} />
 
-              <p className={cn('mt-3 text-[11px] text-muted-foreground')}>
-                Changes save automatically. <Kbd>[[</Kbd> autocomplete arrives with the next day's
-                work. Press <Kbd>⌘K</Kbd> to search your notes.
+              <p className="mt-3 text-[11px] text-muted-foreground">
+                Changes save automatically. Type <Kbd>[[</Kbd> to link a note.
+                Press <Kbd>Ctrl/⌘ K</Kbd> to search.
               </p>
             </div>
         </div>
       </div>
 
-      <aside className="hidden w-64 shrink-0 border-l bg-muted/20 p-4 lg:block">
+      <aside aria-label="Related notes" className="w-52 shrink-0 overflow-y-auto border-l bg-muted/20 p-4 lg:w-64">
         <h2 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Related
         </h2>
-        <Card className="mt-3 border-dashed bg-transparent p-3 text-xs leading-relaxed text-muted-foreground shadow-none">
-          Related notes arrive with the next day's work.
-        </Card>
+        {indexed && engine.modelReady && notes ? (
+          <RelatedNotes noteId={noteId} notes={notes} targets={targets} body={draft.body}
+            current={isCurrent} insert={title => bodyRef.current?.link(title)} />
+        ) : !deleting && (
+          <p role="status" className="mt-3 text-xs text-muted-foreground">
+            {saveState === 'save-error' || saveState === 'index-error'
+              ? 'Retry saving or indexing to update related notes.'
+              : 'Related notes will appear after indexing.'}
+          </p>
+        )}
       </aside>
     </div>
   )
