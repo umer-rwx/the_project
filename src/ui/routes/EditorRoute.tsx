@@ -1,83 +1,87 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, FileText, Loader2, X } from 'lucide-react'
+﻿import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AlertDialog } from 'radix-ui'
+import { ArrowLeft, FileText, Loader2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { saveNote } from '@/db/repositories'
 import { useNote, useNoteTags, useNotes } from '@/db/hooks'
-import { indexNote, removeTag } from '@/engine/api'
+import { indexNote, removeNote, removeTag } from '@/engine/api'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { errorMessage, showError } from '../lib/actions'
 import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
-import type { EngineStatus } from '../lib/useEngineStatus'
+import { editorSession, flushEditors, type Draft } from '../lib/editorSession'
 import { AddTagPopover } from '../components/AddTagPopover'
 import { Badge, Card, Input, Kbd, Textarea } from '../components/primitives'
 
-type SaveState = 'idle' | 'saving' | 'indexing' | 'indexed' | 'error'
-type Draft = { title: string; body: string }
-
-function statusLabel(state: SaveState, engine: EngineStatus): string {
-  if (state === 'saving') return 'Saving...'
-  if (state === 'indexing' || (state === 'indexed' && engine.queued > 0)) {
-    return engine.queued > 0 ? `Indexing... (${engine.queued} queued)` : 'Indexing...'
-  }
-  if (state === 'indexed') return engine.modelReady ? 'Indexed' : 'Indexed · keyword only'
-  if (state === 'error') return 'Save failed'
-  return 'All changes saved'
-}
-
-async function persistDraft(
-  id: string,
-  nextDraft: Draft,
-  onState: (state: SaveState) => void,
-): Promise<void> {
-  try {
-    const saved = await saveNote({ id, title: nextDraft.title, body: nextDraft.body })
-    onState('indexing')
-    await indexNote(saved.id)
-    onState('indexed')
-  } catch (error) {
-    onState('error')
-    showError(errorMessage(error, 'Could not save note'), () => void persistDraft(id, nextDraft, onState))
-  }
+const labels = {
+  idle: 'All changes saved', saving: 'Saving...', saved: 'Saved',
+  indexing: 'Saved · Indexing...', indexed: 'Indexed',
+  'save-error': 'Save failed', 'index-error': 'Saved · Indexing failed',
+  deleting: 'Deleting...', deleted: 'Deleted',
 }
 
 export function EditorRoute() {
-  const { id } = useParams<{ id: string }>()
-  const noteId = id ?? ''
-  const note = useNote(noteId)
+  const { id = '' } = useParams<{ id: string }>()
+  const note = useNote(id)
   const notes = useNotes()
+  if (note?.id !== id) {
+    if (!notes || notes.some(item => item.id === id)) {
+      return <p className="p-8 text-sm text-muted-foreground">Loading note…</p>
+    }
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+        <FileText className="size-7 text-muted-foreground" />
+        <p className="text-sm font-medium">Note not found</p>
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/">Back to all notes</Link>
+        </Button>
+      </div>
+    )
+  }
+  return <Editor key={id} noteId={id} initial={note} />
+}
+
+function Editor({ noteId, initial }: { noteId: string; initial: Draft }) {
+  const navigate = useNavigate()
   const noteTags = useNoteTags(noteId)
   const engine = useEngineStatus()
-
-  const [draft, setDraft] = useState<Draft>({ title: '', body: '' })
-  const [draftId, setDraftId] = useState<string | undefined>(undefined)
-  const [saveState, setSaveState] = useState<SaveState>('idle')
-  const suppressSave = useRef(false)
+  const [session] = useState(() => editorSession(noteId, initial, {
+    save: saveNote, index: indexNote, remove: removeNote, report: showError,
+  }))
+  const { draft, status: saveState } = useSyncExternalStore(session.subscribe, session.read)
+  const deleting = saveState === 'deleting' || saveState === 'deleted'
+  const [confirming, setConfirming] = useState(false)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
 
-  // Load a note into local state only when the note id changes, so DB echoes of
-  // our own autosave never clobber what the user is typing.
   useEffect(() => {
-    if (!note || draftId === note.id) return
-    suppressSave.current = true
-    queueMicrotask(() => {
-      setDraftId(note.id)
-      setDraft({ title: note.title, body: note.body })
-      setSaveState('idle')
-    })
-  }, [note, draftId])
-
-  useEffect(() => {
-    if (!draftId) return
-    if (suppressSave.current) {
-      suppressSave.current = false
-      return
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (flushEditors()) {
+        event.preventDefault()
+        event.returnValue = true
+      }
     }
-    setSaveState('saving')
-    const timer = window.setTimeout(() => void persistDraft(draftId, draft, setSaveState), 600)
-    return () => window.clearTimeout(timer)
-  }, [draft, draftId])
+    function onVisibilityChange() {
+      if (document.hidden) flushEditors()
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  async function deleteCurrent() {
+    try {
+      if (!await session.remove()) return
+      toast.success('Note deleted')
+      navigate('/', { replace: true })
+    } catch (error) {
+      setConfirming(false)
+      showError(errorMessage(error, 'Could not delete note'))
+    }
+  }
 
   useEffect(() => {
     const element = bodyRef.current
@@ -95,7 +99,6 @@ export function EditorRoute() {
     }
   }
 
-  const missing = notes !== undefined && !notes.some((item) => item.id === noteId)
   const percent = statusPercent(engine.progress)
 
   return (
@@ -121,27 +124,43 @@ export function EditorRoute() {
               {saveState === 'saving' || saveState === 'indexing' ? (
                 <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
               ) : null}
-              {statusLabel(saveState, engine)}
+              {labels[saveState]}
             </span>
+            <AlertDialog.Root open={confirming} onOpenChange={open => {
+              if (!deleting) setConfirming(open)
+            }}>
+              <AlertDialog.Trigger asChild>
+                <Button variant="ghost" size="icon-sm" disabled={deleting}
+                  aria-label="Delete note" title="Delete note" className="text-destructive">
+                  <Trash2 />
+                </Button>
+              </AlertDialog.Trigger>
+              <AlertDialog.Portal>
+                <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+                <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(400px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl">
+                  <AlertDialog.Title className="font-semibold">Delete note?</AlertDialog.Title>
+                  <AlertDialog.Description className="mt-2 break-words text-sm text-muted-foreground">
+                    “{draft.title.trim() || 'Untitled'}” will be permanently deleted. This cannot be undone.
+                  </AlertDialog.Description>
+                  <div className="mt-5 flex justify-end gap-2">
+                    <AlertDialog.Cancel asChild>
+                      <Button variant="outline" size="sm" disabled={deleting}>Cancel</Button>
+                    </AlertDialog.Cancel>
+                    <Button variant="destructive" size="sm" disabled={deleting} onClick={deleteCurrent}>
+                      {deleting ? 'Deleting...' : 'Delete note'}
+                    </Button>
+                  </div>
+                </AlertDialog.Content>
+              </AlertDialog.Portal>
+            </AlertDialog.Root>
           </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {missing ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-              <FileText className="size-7 text-muted-foreground" />
-              <p className="text-sm font-medium">Note not found</p>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/">Back to all notes</Link>
-              </Button>
-            </div>
-          ) : !note ? (
-            <p className="p-8 text-sm text-muted-foreground">Loading note…</p>
-          ) : (
             <div className="mx-auto w-full max-w-3xl px-6 py-6">
               <Input
                 value={draft.title}
-                onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+                onChange={(event) => session.edit({ title: event.target.value })}
                 placeholder="Untitled"
                 aria-label="Note title"
                 className="h-auto border-0 bg-transparent px-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0"
@@ -176,7 +195,7 @@ export function EditorRoute() {
               <Textarea
                 ref={bodyRef}
                 value={draft.body}
-                onChange={(event) => setDraft((current) => ({ ...current, body: event.target.value }))}
+                onChange={(event) => session.edit({ body: event.target.value })}
                 placeholder="Write something. Use [[ to link another note."
                 aria-label="Note body"
                 className="mt-5 min-h-60 resize-none overflow-hidden border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
@@ -187,7 +206,6 @@ export function EditorRoute() {
                 work. Press <Kbd>⌘K</Kbd> to search your notes.
               </p>
             </div>
-          )}
         </div>
       </div>
 
