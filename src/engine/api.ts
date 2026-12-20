@@ -7,7 +7,6 @@ import {
   getChunks,
   getNote,
   dismiss,
-  getTagByName,
   newId,
   putChunks,
   putLinks,
@@ -21,15 +20,34 @@ import { hashText, slugify, editDistance } from '../lib/text';
 import { db } from '../db/schema';
 import type { ID, Tag } from '../types';
 import { chunkNote } from './chunk';
-import { embed, engineStatus as embedStatus, initEmbeddings, onEngineStatus as onEmbedStatus } from './embed';
+import {
+  embed,
+  engineStatus as embedStatus,
+  initEmbeddings,
+  onEngineStatus as onEmbedStatus,
+  onModelUpgrade,
+} from './embed';
 import { keywordIndex } from './keyword';
 import { runSearch } from './search';
-import { invalidateTagStats, suggestTags as computeSuggestions } from './tagger';
+import {
+  createTagEngine,
+  invalidateTagStats,
+  suggestTags as computeSuggestions,
+} from './tagger';
+import {
+  acceptProposal as acceptProposalEngine,
+  computeProposals as computeProposalsEngine,
+} from './proposals';
+import { relatedNotes as relatedNotesEngine } from './related';
+import { buildGraph as buildGraphEngine } from './graph';
 import { cosine, vectorIndex } from './vectors';
 
 // Start the worker/model at app start (the "hello" spike). Until it resolves,
 // search falls back to keyword results and the palette shows progress.
 void initEmbeddings();
+// If the Hub model arrives after fallback indexing, upgrade every stored chunk
+// to real embeddings exactly once for this session.
+onModelUpgrade(() => { void rebuildAll(); });
 
 export type SearchMode = 'keyword' | 'semantic' | 'hybrid';
 export interface SearchOpts { mode: SearchMode; limit?: number; useTags?: boolean }
@@ -181,22 +199,8 @@ export async function matchTagName(typed: string): Promise<{ lexical: Tag[]; sim
   return { lexical, similar };
 }
 
-export async function createTag(name: string): Promise<Tag> {
-  const slug = slugify(name);
-  if (!slug) throw new Error('Tag name cannot be empty');
-  const existing = await getTagByName(slug);
-  if (existing) return existing;
-  const [nameEmbedding] = await embed([slug], 'passage');
-  const tag: Tag = {
-    id: newId(),
-    name: slug,
-    parentId: null,
-    nameEmbedding,
-    origin: 'user',
-    createdAt: Date.now(),
-  };
-  await putTag(tag);
-  return tag;
+export function createTag(name: string): Promise<Tag> {
+  return createTagEngine(name);
 }
 
 export async function applyTag(
@@ -226,9 +230,8 @@ export async function rejectSuggestion(noteId: ID, tagId: ID): Promise<void> {
 
 export interface Related { noteId: ID; sim: number; sharedTagIds: ID[]; linked: boolean }
 /** Day 2: nearest-neighbour rail. */
-export async function relatedNotes(_noteId: ID, _k = 5): Promise<Related[]> {
-  void _noteId; void _k;
-  return [];
+export function relatedNotes(noteId: ID, k = 5): Promise<Related[]> {
+  return relatedNotesEngine(noteId, k);
 }
 
 export type Proposal =
@@ -236,14 +239,14 @@ export type Proposal =
   | { kind: 'merge';   key: string; keepTagId: ID; dropTagId: ID; sim: number }
   | { kind: 'parent';  key: string; childTagId: ID; parentTagId: ID; confidence: number };
 /** Day 2: clustering and proposals. */
-export async function computeProposals(): Promise<Proposal[]> {
-  return [];
+export function computeProposals(): Promise<Proposal[]> {
+  return computeProposalsEngine();
 }
-export async function acceptProposal(
-  _p: Proposal,
-  _edits?: { name?: string; noteIds?: ID[] },
+export function acceptProposal(
+  p: Proposal,
+  edits?: { name?: string; noteIds?: ID[] },
 ): Promise<void> {
-  void _p; void _edits;
+  return acceptProposalEngine(p, edits);
 }
 export async function dismissProposal(key: string): Promise<void> {
   await dismiss(key);
@@ -253,7 +256,6 @@ export interface GraphNode { id: ID; title: string; cluster: number; radius: num
 export interface GraphEdge { a: ID; b: ID; w: number; cos: number; jaccard: number; linked: boolean }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; clusters: { id: number; label: string; noteIds: ID[] }[] }
 /** Day 2: force-graph data. */
-export async function buildGraph(_view: 'combined' | 'semantic' | 'tags' | 'links'): Promise<Graph> {
-  void _view;
-  return { nodes: [], edges: [], clusters: [] };
+export function buildGraph(view: 'combined' | 'semantic' | 'tags' | 'links'): Promise<Graph> {
+  return buildGraphEngine(view);
 }

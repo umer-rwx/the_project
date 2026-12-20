@@ -172,6 +172,10 @@ export async function deleteRejection(noteId: ID, tagId: ID): Promise<void> {
 
 /* -------------------------------------------------------------- dismissals */
 
+export async function getAllDismissals(): Promise<{ key: string }[]> {
+  return db.dismissals.toArray();
+}
+
 export async function isDismissed(key: string): Promise<boolean> {
   return (await db.dismissals.get(key)) !== undefined;
 }
