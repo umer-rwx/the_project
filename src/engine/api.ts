@@ -45,9 +45,18 @@ import { cosine, vectorIndex } from './vectors';
 // Start the worker/model at app start (the "hello" spike). Until it resolves,
 // search falls back to keyword results and the palette shows progress.
 void initEmbeddings();
-// If the Hub model arrives after fallback indexing, upgrade every stored chunk
-// to real embeddings exactly once for this session.
-onModelUpgrade(() => { void rebuildAll(); });
+// Indices live only in memory, so every page load must rebuild them from
+// IndexedDB. Without this, notes saved in an earlier session are invisible to
+// search until the user manually clicks "Load sample workspace" or "Reindex".
+void rebuildAll();
+// If the Hub model arrives after fallback indexing, discard the fallback chunks
+// and re-embed everything with the real model exactly once per session.
+onModelUpgrade(() => {
+  void (async () => {
+    await db.chunks.clear();
+    await rebuildAll();
+  })();
+});
 
 export type SearchMode = 'keyword' | 'semantic' | 'hybrid';
 export interface SearchOpts { mode: SearchMode; limit?: number; useTags?: boolean }
@@ -147,6 +156,8 @@ export async function rebuildAll(onProgress?: (done: number, total: number) => v
   keywordIndex.clear();
   vectorIndex.clear();
   const notes = await getAllNotes();
+  // Make every note keyword-searchable immediately, before any embedding wait.
+  for (const note of notes) keywordIndex.add(note);
   for (let i = 0; i < notes.length; i++) {
     await indexNote(notes[i].id);
     onProgress?.(i + 1, notes.length);
