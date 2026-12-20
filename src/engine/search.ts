@@ -10,6 +10,7 @@ import { tokenize, slugify } from '../lib/text';
 import type { SearchHit, SearchOpts, SearchResult, TagHit } from './api';
 import { embed, engineStatus } from './embed';
 import { keywordIndex } from './keyword';
+import { descendantIds } from './hierarchy';
 import { findTagHits, getCentroids } from './tagger';
 import { cosine, vectorIndex } from './vectors';
 
@@ -27,21 +28,6 @@ export function parseQuery(query: string): ParsedQuery {
     if (tag) tags.push(tag);
   }
   return { tags, free: tokens.join(' ') };
-}
-
-function descendantIds(tagIds: ID[], tags: { id: ID; parentId: ID | null }[]): Set<ID> {
-  const result = new Set<ID>(tagIds);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const tag of tags) {
-      if (tag.parentId && result.has(tag.parentId) && !result.has(tag.id)) {
-        result.add(tag.id);
-        changed = true;
-      }
-    }
-  }
-  return result;
 }
 
 async function allowedNoteIds(filterTags: string[]): Promise<Set<ID> | null> {

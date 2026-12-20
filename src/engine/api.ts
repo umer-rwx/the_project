@@ -7,7 +7,6 @@ import {
   getChunks,
   getNote,
   dismiss,
-  getTagByName,
   newId,
   putChunks,
   putLinks,
@@ -21,15 +20,40 @@ import { hashText, slugify, editDistance } from '../lib/text';
 import { db } from '../db/schema';
 import type { ID, Tag } from '../types';
 import { chunkNote } from './chunk';
-import { embed, engineStatus as embedStatus, initEmbeddings, onEngineStatus as onEmbedStatus } from './embed';
+import {
+  embed,
+  embedSource,
+  embedWithSource,
+  engineStatus as embedStatus,
+  initEmbeddings,
+  onEngineStatus as onEmbedStatus,
+  onModelUpgrade,
+} from './embed';
 import { keywordIndex } from './keyword';
 import { runSearch } from './search';
-import { invalidateTagStats, suggestTags as computeSuggestions } from './tagger';
+import {
+  createTagEngine,
+  invalidateTagStats,
+  suggestTags as computeSuggestions,
+} from './tagger';
+import {
+  acceptProposal as acceptProposalEngine,
+  computeProposals as computeProposalsEngine,
+} from './proposals';
+import { relatedNotes as relatedNotesEngine } from './related';
+import { buildGraph as buildGraphEngine } from './graph';
 import { cosine, vectorIndex } from './vectors';
 
 // Start the worker/model at app start (the "hello" spike). Until it resolves,
 // search falls back to keyword results and the palette shows progress.
 void initEmbeddings();
+// Indices live only in memory, so every page load must rebuild them from
+// IndexedDB. Without this, notes saved in an earlier session are invisible to
+// search until the user manually clicks "Load sample workspace" or "Reindex".
+void rebuildAll();
+// If the real model arrives after fallback indexing, re-embed. Chunk source
+// tracking in indexNote makes this safe without clearing chunks first.
+onModelUpgrade(() => { void rebuildAll(); });
 
 export type SearchMode = 'keyword' | 'semantic' | 'hybrid';
 export interface SearchOpts { mode: SearchMode; limit?: number; useTags?: boolean }
@@ -70,25 +94,33 @@ export async function indexNote(noteId: ID): Promise<void> {
   const prepared = chunkNote(note.title, note.body);
   const previous = await getChunks(noteId);
   const byIndex = new Map(previous.map((chunk) => [chunk.idx, chunk]));
+  const source = embedSource();
   const toEmbed: { idx: number; embedded: string }[] = [];
   for (const part of prepared) {
     const old = byIndex.get(part.idx);
-    if (!old || old.hash !== part.hash) toEmbed.push({ idx: part.idx, embedded: part.embedded });
+    // Re-embed when the text changed OR the stored vector came from the other
+    // embedder (e.g. hash chunks left over from before the model was bundled).
+    if (!old || old.hash !== part.hash || old.source !== source) {
+      toEmbed.push({ idx: part.idx, embedded: part.embedded });
+    }
   }
-  const vectors = toEmbed.length ? await embed(toEmbed.map((part) => part.embedded), 'passage') : [];
+  const result = toEmbed.length
+    ? await embedWithSource(toEmbed.map((part) => part.embedded), 'passage')
+    : { vectors: [] as Float32Array[], source };
+  const vectors = result.vectors;
 
   let embeddedAt = 0;
   const chunks = prepared.map((part) => {
     const old = byIndex.get(part.idx);
-    if (old && old.hash === part.hash) {
+    if (old && old.hash === part.hash && old.source === source) {
       return {
         id: old.id, noteId, idx: part.idx,
-        text: part.text, hash: part.hash, embedding: old.embedding,
+        text: part.text, hash: part.hash, embedding: old.embedding, source: old.source,
       };
     }
     return {
       id: newId(), noteId, idx: part.idx,
-      text: part.text, hash: part.hash, embedding: vectors[embeddedAt++],
+      text: part.text, hash: part.hash, embedding: vectors[embeddedAt++], source: result.source,
     };
   });
 
@@ -129,6 +161,8 @@ export async function rebuildAll(onProgress?: (done: number, total: number) => v
   keywordIndex.clear();
   vectorIndex.clear();
   const notes = await getAllNotes();
+  // Make every note keyword-searchable immediately, before any embedding wait.
+  for (const note of notes) keywordIndex.add(note);
   for (let i = 0; i < notes.length; i++) {
     await indexNote(notes[i].id);
     onProgress?.(i + 1, notes.length);
@@ -181,22 +215,8 @@ export async function matchTagName(typed: string): Promise<{ lexical: Tag[]; sim
   return { lexical, similar };
 }
 
-export async function createTag(name: string): Promise<Tag> {
-  const slug = slugify(name);
-  if (!slug) throw new Error('Tag name cannot be empty');
-  const existing = await getTagByName(slug);
-  if (existing) return existing;
-  const [nameEmbedding] = await embed([slug], 'passage');
-  const tag: Tag = {
-    id: newId(),
-    name: slug,
-    parentId: null,
-    nameEmbedding,
-    origin: 'user',
-    createdAt: Date.now(),
-  };
-  await putTag(tag);
-  return tag;
+export function createTag(name: string): Promise<Tag> {
+  return createTagEngine(name);
 }
 
 export async function applyTag(
@@ -226,9 +246,8 @@ export async function rejectSuggestion(noteId: ID, tagId: ID): Promise<void> {
 
 export interface Related { noteId: ID; sim: number; sharedTagIds: ID[]; linked: boolean }
 /** Day 2: nearest-neighbour rail. */
-export async function relatedNotes(_noteId: ID, _k = 5): Promise<Related[]> {
-  void _noteId; void _k;
-  return [];
+export function relatedNotes(noteId: ID, k = 5): Promise<Related[]> {
+  return relatedNotesEngine(noteId, k);
 }
 
 export type Proposal =
@@ -236,14 +255,14 @@ export type Proposal =
   | { kind: 'merge';   key: string; keepTagId: ID; dropTagId: ID; sim: number }
   | { kind: 'parent';  key: string; childTagId: ID; parentTagId: ID; confidence: number };
 /** Day 2: clustering and proposals. */
-export async function computeProposals(): Promise<Proposal[]> {
-  return [];
+export function computeProposals(): Promise<Proposal[]> {
+  return computeProposalsEngine();
 }
-export async function acceptProposal(
-  _p: Proposal,
-  _edits?: { name?: string; noteIds?: ID[] },
+export function acceptProposal(
+  p: Proposal,
+  edits?: { name?: string; noteIds?: ID[] },
 ): Promise<void> {
-  void _p; void _edits;
+  return acceptProposalEngine(p, edits);
 }
 export async function dismissProposal(key: string): Promise<void> {
   await dismiss(key);
@@ -253,7 +272,6 @@ export interface GraphNode { id: ID; title: string; cluster: number; radius: num
 export interface GraphEdge { a: ID; b: ID; w: number; cos: number; jaccard: number; linked: boolean }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; clusters: { id: number; label: string; noteIds: ID[] }[] }
 /** Day 2: force-graph data. */
-export async function buildGraph(_view: 'combined' | 'semantic' | 'tags' | 'links'): Promise<Graph> {
-  void _view;
-  return { nodes: [], edges: [], clusters: [] };
+export function buildGraph(view: 'combined' | 'semantic' | 'tags' | 'links'): Promise<Graph> {
+  return buildGraphEngine(view);
 }

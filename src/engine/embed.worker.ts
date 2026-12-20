@@ -27,9 +27,9 @@ const ctx = self as unknown as {
 env.backends.onnx.numThreads = 1;
 env.allowLocalModels = true;
 env.localModelPath = '/models/';
-// Day 1 has no bundled model files, so the Hub is allowed. A load failure
-// falls back to the deterministic local embedder rather than throwing.
-env.allowRemoteModels = true;
+// The q8 model files are bundled under public/models, so loading is fully
+// local and works offline. A failure still falls back to the local embedder.
+env.allowRemoteModels = false;
 
 let extractor: FeatureExtractionPipeline | null = null;
 let loadFailed = false;

@@ -1,7 +1,7 @@
 export const CFG = {
   model: 'Xenova/all-MiniLM-L6-v2', dim: 384,
   chunk:   { minChars: 120, maxChars: 900, splitTo: 700, maxPerNote: 40 },
-  search:  { minSim: 0.20, rrfK: 60, pool: 50, limit: 20,
+  search:  { minSim: 0.12, rrfK: 60, pool: 50, limit: 20,
              tagLambda: 0.5, tagFloor: 0.30, tagQuerySim: 0.40 },
   tag:     { k: 8, nbrMinSim: 0.35, wCentroid: 0.5, wVote: 0.5,
              suggest: 0.45, auto: 0.65, rocchioNeg: 0.3,

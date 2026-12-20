@@ -8,6 +8,7 @@ export interface Chunk {
   id: ID; noteId: ID; idx: number; text: string;
   hash: string;                                // hash of the embedded text; skip re-embedding if unchanged
   embedding: Float32Array;                     // 384, L2-normalised
+  source: 'model' | 'hash';                    // which embedder produced `embedding` (stale ones get re-embedded)
 }
 export interface Tag {
   id: ID; name: string;                        // lowercase slug, unique
