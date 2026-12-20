@@ -24,14 +24,14 @@ import { SearchSnippet } from './SearchSnippet'
 
 function startSearch(mode: SearchMode) {
   const ts = Date.now()
-  void logEvent('search_start', { mode, ts }).catch(() => showError('Could not log search'))
+  void logEvent('search_start', { mode, ts }).catch(() => console.warn('Could not log search'))
   return ts
 }
 
 function recordOpen(noteId: string, rank: number, started: number | null, mode: SearchMode, queryLength: number) {
   void logEvent('search_open', {
     noteId, rank, mode, queryLength, ms: started ? Date.now() - started : 0,
-  }).catch(() => showError('Could not log opened result'))
+  }).catch(() => console.warn('Could not log opened result'))
 }
 
 const MODES: SearchMode[] = ['keyword', 'semantic', 'hybrid']
@@ -96,6 +96,7 @@ export function SearchPalette() {
 
   const seqRef = useRef(0)
   const startRef = useRef<number | null>(null)
+  const restore = useRef<HTMLElement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const noteById = useMemo(() => new Map((notes ?? []).map((note) => [note.id, note])), [notes])
@@ -167,6 +168,7 @@ export function SearchPalette() {
   function openResult(index: number) {
     const hit = hits[index]
     if (!hit) return
+    restore.current = null
     recordOpen(hit.noteId, index + 1, startRef.current, mode, query.length)
     closePalette()
     navigate(`/n/${hit.noteId}`)
@@ -192,7 +194,18 @@ export function SearchPalette() {
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed left-1/2 top-[12vh] z-50 flex w-[min(640px,94vw)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border bg-popover shadow-2xl outline-none">
+        <Dialog.Content
+          onOpenAutoFocus={() => {
+            restore.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          }}
+          onCloseAutoFocus={event => {
+            event.preventDefault()
+            const previous = restore.current
+            const target = previous?.isConnected && previous.offsetWidth ? previous
+              : document.querySelector<HTMLElement>('main [aria-label="Note title"]') ?? document.querySelector('main')
+            target?.focus()
+          }}
+          className="fixed left-1/2 top-[6vh] max-h-[88dvh] z-50 flex w-[min(640px,94vw)] -translate-x-1/2 flex-col overflow-y-auto rounded-xl border bg-popover shadow-2xl outline-none">
           <Dialog.Title className="sr-only">Search notes</Dialog.Title>
           <Dialog.Description className="sr-only">
             Search your notes by keyword or meaning.
@@ -236,8 +249,8 @@ export function SearchPalette() {
             </Dialog.Close>
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
-            <ToggleGroup.Root
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+            <ToggleGroup.Root aria-label="Search mode"
               type="single"
               value={mode}
               onValueChange={(value) => {
@@ -382,11 +395,11 @@ export function SearchPalette() {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
             <span role="status" className="tabular-nums">
               {hits.length} results, {ms} ms, {provisional ? 'keyword' : target}
             </span>
-            <span className="flex items-center gap-1.5">
+            <span className="flex flex-wrap items-center gap-1.5">
               <Kbd>↑↓</Kbd> navigate
               <Kbd>↵</Kbd> open
               <Kbd>Tab</Kbd> filter

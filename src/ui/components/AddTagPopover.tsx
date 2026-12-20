@@ -99,10 +99,10 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content
+        <Popover.Content aria-label="Add a tag"
           align="start"
           sideOffset={6}
-          className="z-50 w-72 rounded-lg border bg-popover p-2 shadow-lg"
+          className="z-50 w-72 max-w-[94vw] rounded-lg border bg-popover p-2 shadow-lg"
         >
           <Input
             autoFocus

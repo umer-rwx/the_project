@@ -33,6 +33,25 @@ export function flushEditors() {
   return [...pending.values()].some(session => session.dirty())
 }
 
+// The Settings dialog keeps the editor inaccessible during the transfer.
+export async function prepareWorkspace(replace: boolean) {
+  const sessions = [...pending.values()]
+  if (sessions.some(session => session.read().status === 'deleting')) {
+    throw new Error('Wait for note deletion to finish and try again.')
+  }
+  const hadDraft = sessions.some(session => session.dirty())
+  await Promise.all(sessions.map(session => session.settle()))
+  if (replace && hadDraft) {
+    throw new Error('Pending changes saved. Export a backup before choosing Import again.')
+  }
+}
+
+export function resetImportedSessions() {
+  // An index failure can retain a detached session with an ID reused in the backup.
+  pending.clear()
+  activityListeners.forEach(listener => listener())
+}
+
 function createSession(id: string, initial: Draft, ops: Operations) {
   let snapshot: { draft: Draft; status: Status } = {
     draft: { title: initial.title, body: initial.body }, status: 'idle',
@@ -136,8 +155,15 @@ function createSession(id: string, initial: Draft, ops: Operations) {
     }
   }
 
+  async function settle() {
+    flush()
+    while (saving) await saving
+    if (persisted !== revision) throw new Error('Save failed. Workspace transfer stopped to protect your changes.')
+    await indexing
+  }
+
   const session = {
-    edit, flush, remove,
+    settle, edit, flush, remove,
     dirty: () => !closed && revision !== persisted,
     read: () => snapshot,
     subscribe(listener: () => void) {

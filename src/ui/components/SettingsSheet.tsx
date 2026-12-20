@@ -1,6 +1,8 @@
+import { prepareWorkspace, resetImportedSessions } from '../lib/editorSession'
+import { flushSync } from 'react-dom'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Switch, ToggleGroup } from 'radix-ui'
 import { Download, FlaskConical, Settings as SettingsIcon, Upload } from 'lucide-react'
 import { toast } from 'sonner'
@@ -45,8 +47,10 @@ function SwitchRow({
 }
 
 export function SettingsSheet() {
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const mode = useUiStore((state) => state.mode)
@@ -58,7 +62,9 @@ export function SettingsSheet() {
 
   async function handleExport() {
     setBusy(true)
+    setFailure('')
     try {
+      await prepareWorkspace(false)
       const json = await exportAll()
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
       const link = document.createElement('a')
@@ -70,7 +76,7 @@ export function SettingsSheet() {
       window.setTimeout(() => URL.revokeObjectURL(url), 0)
       toast.success('Backup downloaded')
     } catch (error) {
-      showError(errorMessage(error, 'Export failed'), () => void handleExport())
+      setFailure(errorMessage(error, 'Export failed'))
     } finally {
       setBusy(false)
     }
@@ -78,13 +84,29 @@ export function SettingsSheet() {
 
   async function handleFile(file: File) {
     setBusy(true)
+    setFailure('')
     try {
-      await importAll(await file.text())
-      await rebuildAll()
-      toast.success('Backup imported')
+      const json = await file.text()
+      const bundle = JSON.parse(json)
+      if (!Array.isArray(bundle?.notes) || !bundle.notes.every((note: Record<string, unknown>) =>
+        note && typeof note.id === 'string' && note.id && typeof note.title === 'string' && typeof note.body === 'string')) {
+        throw new Error('Invalid backup. Expected notes with IDs, titles and bodies.')
+      }
+      await prepareWorkspace(true)
+      if (!window.confirm('Replace all current notes and tags with this backup? Export first to keep a copy.')) return
+      // Unmount the old editor before replacing records, including same-ID imports.
+      flushSync(() => navigate('/', { replace: true }))
+      await importAll(json)
+      resetImportedSessions()
       setOpen(false)
+      try {
+        await rebuildAll()
+        toast.success('Backup imported')
+      } catch {
+        showError('Backup imported. Indexing failed. Retry MiniLM in the sidebar.')
+      }
     } catch (error) {
-      showError(errorMessage(error, 'Import failed'), () => void handleFile(file))
+      setFailure(errorMessage(error, 'Import failed'))
     } finally {
       setBusy(false)
     }
@@ -99,7 +121,7 @@ export function SettingsSheet() {
   return (
     <Sheet
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={value => { if (!busy) { setFailure(''); setOpen(value) } }}
       title="Settings"
       description="Retrieval defaults and workspace data."
       trigger={
@@ -109,12 +131,12 @@ export function SettingsSheet() {
         </Button>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-6" aria-busy={busy}>
         <section>
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Default search mode
           </h2>
-          <ToggleGroup.Root
+          <ToggleGroup.Root aria-label="Default search mode"
             type="single"
             value={mode}
             onValueChange={(value) => {
@@ -168,6 +190,7 @@ export function SettingsSheet() {
               Import
             </Button>
             <input
+              aria-label="Choose backup"
               ref={fileRef}
               type="file"
               accept="application/json,.json"
@@ -175,6 +198,8 @@ export function SettingsSheet() {
               onChange={handleFileChange}
             />
           </div>
+          {failure && <p role="alert" className="mt-2 text-xs text-destructive">{failure}</p>}
+          {busy && <p role="status" className="mt-2 text-xs">Preparing workspace…</p>}
           <p className="mt-2 text-[11px] text-muted-foreground">
             Export writes a JSON backup. Import replaces the current workspace and rebuilds the index.
           </p>
@@ -182,8 +207,9 @@ export function SettingsSheet() {
 
         <section className="border-t pt-4">
           <Link
+            aria-disabled={busy}
             to="/eval"
-            onClick={() => setOpen(false)}
+            onClick={event => busy ? event.preventDefault() : setOpen(false)}
             className="flex items-center gap-2 text-sm text-primary hover:underline"
           >
             <FlaskConical className="size-4" />

@@ -56,7 +56,7 @@ export function Badge({ className, variant = 'solid', ...props }: BadgeProps) {
       data-slot="badge"
       data-variant={variant}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4',
+        'inline-flex max-w-full wrap-anywhere items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4',
         badgeVariants[variant],
         className,
       )}
@@ -111,11 +111,12 @@ export function CardFooter({ className, ...props }: ComponentProps<'div'>) {
 
 /* ----------------------------------------------------------------- helpers */
 
-export function ProgressBar({ value, className }: { value: number; className?: string }) {
+export function ProgressBar({ value, className, label = 'Indexing progress' }: { value: number; label?: string; className?: string }) {
   const percent = Math.min(100, Math.max(0, value))
   return (
     <div
       role="progressbar"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percent)}

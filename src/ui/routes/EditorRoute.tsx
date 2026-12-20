@@ -17,7 +17,7 @@ import { WikilinkEditor, type LinkEditor } from '../components/WikilinkEditor'
 import { linkTargets } from '../lib/wikilinks'
 import { errorMessage, showError } from '../lib/actions'
 import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
-import { editorSession, flushEditors } from '../lib/editorSession'
+import { editorSession } from '../lib/editorSession'
 import { AddTagPopover } from '../components/AddTagPopover'
 import { Badge, Input, Kbd } from '../components/primitives'
 
@@ -34,12 +34,12 @@ export function EditorRoute() {
   const notes = useNotes()
   if (note?.id !== id) {
     if (!notes || notes.some(item => item.id === id)) {
-      return <p className="p-8 text-sm text-muted-foreground">Loading note…</p>
+      return <p role="status" className="p-8 text-sm text-muted-foreground">Loading note…</p>
     }
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
         <FileText className="size-7 text-muted-foreground" />
-        <p className="text-sm font-medium">Note not found</p>
+        <p role="alert" className="text-sm font-medium">Note not found</p>
         <Button variant="outline" size="sm" asChild>
           <Link to="/">Back to all notes</Link>
         </Button>
@@ -69,26 +69,13 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
     initial.textHash === hashText(draft.title + '\n' + draft.body))
   const deleting = saveState === 'deleting' || saveState === 'deleted'
   const [confirming, setConfirming] = useState(false)
+  const titleRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<LinkEditor>(null)
   const targets = linkTargets(notes ?? [], noteId, draft.title)
 
   useEffect(() => {
-    function beforeUnload(event: BeforeUnloadEvent) {
-      if (flushEditors()) {
-        event.preventDefault()
-        event.returnValue = true
-      }
-    }
-    function onVisibilityChange() {
-      if (document.hidden) flushEditors()
-    }
-    window.addEventListener('beforeunload', beforeUnload)
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    return () => {
-      window.removeEventListener('beforeunload', beforeUnload)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [])
+    if (document.activeElement?.matches('main, body')) titleRef.current?.focus()
+  }, [noteId])
 
   async function deleteCurrent() {
     try {
@@ -114,9 +101,9 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
   const percent = statusPercent(engine.progress)
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+      <div className="flex min-w-0 shrink-0 flex-col xl:flex-1 xl:overflow-hidden">
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
           <Button variant="ghost" size="icon-sm" asChild>
             <Link to="/" aria-label="Back to all notes">
               <ArrowLeft />
@@ -168,9 +155,10 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 xl:flex-1 xl:overflow-y-auto">
             <div className="mx-auto w-full max-w-3xl px-6 py-6">
               <Input
+                ref={titleRef}
                 value={draft.title}
                 onChange={(event) => session.edit({ title: event.target.value })}
                 placeholder="Untitled"
@@ -226,7 +214,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
         </div>
       </div>
 
-      <aside aria-label="Related notes" className="w-52 shrink-0 overflow-y-auto border-l bg-muted/20 p-4 lg:w-64">
+      <aside aria-label="Related notes" className="shrink-0 border-t bg-muted/20 p-4 xl:w-56 xl:overflow-y-auto xl:border-t-0 xl:border-l 2xl:w-64">
         <h2 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Related
         </h2>

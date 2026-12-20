@@ -1,5 +1,6 @@
+import { EditorRoute } from './EditorRoute'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ScrollArea } from 'radix-ui'
 import { FileText, Loader2, Plus, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,15 +13,16 @@ import type { LoadProgress } from '../lib/actions'
 import { firstLine, relativeTime } from '../lib/format'
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Kbd, ProgressBar } from '../components/primitives'
 
-function NoteRow({ note, onSelect }: { note: Note; onSelect: () => void }) {
+function NoteRow({ active, note, onSelect }: { active: boolean; note: Note; onSelect: () => void }) {
   const noteTags = useNoteTags(note.id)
   const visible = (noteTags ?? []).filter((row) => row.tag).slice(0, 4)
 
   return (
     <button
       type="button"
+      aria-current={active ? 'page' : undefined}
       onClick={onSelect}
-      className="block w-full rounded-md border border-transparent px-2.5 py-2 text-left hover:border-border hover:bg-accent/60"
+      className="block w-full aria-current-page:border-border aria-current-page:bg-accent rounded-md border border-transparent px-2.5 py-2 text-left hover:border-border hover:bg-accent/60"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 truncate text-sm font-medium">{note.title || 'Untitled'}</span>
@@ -76,7 +78,7 @@ function Onboarding({
           </Button>
         </div>
         {progress && progress.total > 0 ? (
-          <div className="mt-4">
+          <div className="mt-4" role="status">
             <ProgressBar value={(progress.done / progress.total) * 100} />
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               Indexing {progress.done} of {progress.total} notes…
@@ -90,6 +92,7 @@ function Onboarding({
 
 export function NotesRoute() {
   const navigate = useNavigate()
+  const { id } = useParams()
   const notes = useNotes()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<LoadProgress | null>(null)
@@ -118,10 +121,11 @@ export function NotesRoute() {
 
   return (
     <div className="flex h-full min-h-0">
-      <section className="flex w-[340px] shrink-0 flex-col border-r">
+      <section aria-label="Notes" className={cn('w-full min-w-0 shrink-0 flex-col border-r lg:flex lg:w-64 2xl:w-[340px]',
+        id || notes?.length === 0 || busy ? 'hidden' : 'flex')}>
         <header className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight">All notes</h1>
+            <h1 tabIndex={-1} data-route-focus={!id || undefined} className="truncate text-sm font-semibold tracking-tight">All notes</h1>
             <p className="text-[11px] text-muted-foreground">
               {notes?.length ?? 0} {notes?.length === 1 ? 'note' : 'notes'}
             </p>
@@ -130,6 +134,7 @@ export function NotesRoute() {
             variant="ghost"
             size="icon-sm"
             onClick={() => void create()}
+            disabled={busy}
             aria-label="New note"
             title="New note"
           >
@@ -138,17 +143,17 @@ export function NotesRoute() {
         </header>
 
         <ScrollArea.Root className="min-h-0 flex-1 overflow-hidden">
-          <ScrollArea.Viewport className="h-full w-full">
+          <ScrollArea.Viewport className="h-full w-full [&>div]:table-fixed">
             <div className="space-y-0.5 p-2">
               {notes === undefined ? (
-                <p className="px-2 py-6 text-center text-xs text-muted-foreground">Loading notes…</p>
+                <p role="status" className="px-2 py-6 text-center text-xs text-muted-foreground">Loading notes…</p>
               ) : notes.length === 0 ? (
                 <p className="px-2 py-6 text-center text-xs text-muted-foreground">
                   No notes yet. Create one to get started.
                 </p>
               ) : (
                 notes.map((note) => (
-                  <NoteRow key={note.id} note={note} onSelect={() => navigate(`/n/${note.id}`)} />
+                  <NoteRow active={id === note.id} key={note.id} note={note} onSelect={() => navigate(`/n/${note.id}`)} />
                 ))
               )}
             </div>
@@ -162,26 +167,31 @@ export function NotesRoute() {
         </ScrollArea.Root>
       </section>
 
-      <section className="flex min-w-0 flex-1 items-center justify-center overflow-y-auto p-8">
-        {notes === undefined ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        ) : notes.length === 0 ? (
-          <Onboarding
-            busy={busy}
-            progress={progress}
-            onCreate={() => void create()}
-            onLoad={() => void load()}
-          />
-        ) : (
-          <div className="flex max-w-sm flex-col items-center gap-2 text-center text-muted-foreground">
-            <FileText className="size-7" />
-            <p className="text-sm font-medium text-foreground">Select a note</p>
-            <p className="text-xs">
-              Choose a note from the list, or press <Kbd>⌘K</Kbd> to search all of them.
-            </p>
-          </div>
-        )}
-      </section>
+      {id ? (
+        <section className="min-w-0 flex-1" aria-label="Editor"><EditorRoute /></section>
+      ) : (
+        <section className={cn('min-w-0 flex-1 items-center justify-center overflow-y-auto p-3 sm:p-8 lg:flex',
+          notes?.length === 0 || busy ? 'flex' : 'hidden')}>
+          {notes === undefined ? (
+            <p className="text-sm text-muted-foreground">Loading…</p>
+          ) : busy || notes.length === 0 ? (
+            <Onboarding
+              busy={busy}
+              progress={progress}
+              onCreate={() => void create()}
+              onLoad={() => void load()}
+            />
+          ) : (
+            <div className="flex max-w-sm flex-col items-center gap-2 text-center text-muted-foreground">
+              <FileText className="size-7" />
+              <p className="text-sm font-medium text-foreground">Select a note</p>
+              <p className="text-xs">
+                Choose a note from the list, or press <Kbd>Ctrl/⌘ K</Kbd> to search all of them.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

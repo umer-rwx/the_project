@@ -5,7 +5,6 @@ import { useTags } from '@/db/hooks'
 import { logEvent } from '@/db/repositories'
 import { relatedNotes, type Related } from '@/engine/api'
 import type { Note } from '@/types'
-import { showError } from '../lib/actions'
 import { openRelated, requestRelated } from '../lib/relatedNotes'
 import { linksIn, type linkTargets } from '../lib/wikilinks'
 import { Badge, Card, ProgressBar } from './primitives'
@@ -66,10 +65,10 @@ export function RelatedNotes({ noteId, notes, targets, body, current, insert }: 
             <button type="button" className="block w-full truncate rounded text-left text-sm font-medium hover:underline"
               title={title} onClick={() => {
                 if (current()) openRelated(noteId, note.id, index + 1, logEvent, navigate,
-                  () => showError('Could not record related note visit'))
+                  () => console.warn('Could not record related note visit'))
               }}>{title}</button>
             <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
-              <ProgressBar value={percent} />
+              <ProgressBar label="Similarity" value={percent} />
               <span><span className="sr-only">Similarity </span>{percent}%</span>
             </div>
             <div className="flex flex-wrap items-center gap-1">
