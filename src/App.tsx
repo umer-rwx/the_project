@@ -1,3 +1,4 @@
+import { useProposals } from './ui/lib/useProposals'
 import { useEffect } from 'react'
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
@@ -12,6 +13,7 @@ import { NotesRoute } from './ui/routes/NotesRoute'
 import { useUiStore } from './ui/store'
 
 function Shell() {
+  const inbox = useProposals()
   const navigate = useNavigate()
   const openPalette = useUiStore((state) => state.openPalette)
 
@@ -43,12 +45,12 @@ function Shell() {
 
   return (
     <div className="flex h-svh w-full overflow-hidden bg-background text-foreground">
-      <Sidebar />
+      <Sidebar pendingCount={inbox.state.items.length} />
       <main className="min-w-0 flex-1 overflow-hidden">
         <Routes>
           <Route path="/" element={<NotesRoute />} />
           <Route path="/n/:id" element={<EditorRoute />} />
-          <Route path="/inbox" element={<InboxRoute />} />
+          <Route path="/inbox" element={<InboxRoute inbox={inbox} />} />
           <Route path="/map" element={<MapRoute />} />
           <Route path="/eval" element={<EvalRoute />} />
           <Route path="*" element={<NotesRoute />} />

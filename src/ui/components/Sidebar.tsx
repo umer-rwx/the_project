@@ -153,7 +153,7 @@ function TagTree() {
   return <div className="space-y-0.5">{renderNodes(null, 1)}</div>
 }
 
-export function Sidebar() {
+export function Sidebar({ pendingCount }: { pendingCount: number }) {
   const openPalette = useUiStore((state) => state.openPalette)
 
   return (
@@ -181,7 +181,7 @@ export function Sidebar() {
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <div className="space-y-0.5">
           <NavItem to="/" icon={<FileText className="size-4" />} label="All notes" end />
-          <NavItem to="/inbox" icon={<InboxIcon className="size-4" />} label="Inbox" badge={0} />
+          <NavItem to="/inbox" icon={<InboxIcon className="size-4" />} label="Inbox" badge={pendingCount} />
           <NavItem to="/map" icon={<MapIcon className="size-4" />} label="Map" />
         </div>
 

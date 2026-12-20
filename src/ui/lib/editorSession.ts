@@ -15,6 +15,19 @@ export function editorSession(id: string, initial: Draft, ops: Operations): Sess
   return pending.get(id) ?? createSession(id, initial, ops)
 }
 
+// Proposal clustering waits for the final save/index job, including route changes.
+const activityListeners = new Set<() => void>()
+
+export function watchEditorActivity(listener: () => void) {
+  activityListeners.add(listener)
+  return () => { activityListeners.delete(listener) }
+}
+
+export function editorsBusy() {
+  return [...pending.values()].some(session =>
+    ['saving', 'indexing', 'deleting'].includes(session.read().status))
+}
+
 export function flushEditors() {
   for (const session of pending.values()) session.flush()
   return [...pending.values()].some(session => session.dirty())
@@ -35,6 +48,7 @@ function createSession(id: string, initial: Draft, ops: Operations) {
   function update(status: Status, draft = snapshot.draft) {
     snapshot = { status, draft }
     listeners.forEach(listener => listener())
+    activityListeners.forEach(listener => listener())
   }
 
   function release() {
