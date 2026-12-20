@@ -12,7 +12,7 @@ import {
 import type { ID, Note, Tag } from '../types';
 import { slugify, tokenize } from '../lib/text';
 import type { TagSuggestion } from './api';
-import { embed } from './embed';
+import { embed, engineStatus } from './embed';
 import { cosine, normalise, vectorIndex } from './vectors';
 
 let cachedCentroids: Map<ID, Float32Array> | null = null;
@@ -142,7 +142,7 @@ export async function suggestTags(noteId: ID): Promise<TagSuggestion[]> {
 
   const taggedNoteIds = new Set(noteTags.map((row) => row.noteId));
   if (taggedNoteIds.size < CFG.tag.minTaggedNotes) {
-    return newTagSuggestion(note, availableTags(noteId, tags, noteTags, rejections));
+    return newTagSuggestion(note, tags);
   }
 
   const current = new Set(
@@ -196,31 +196,23 @@ export async function suggestTags(noteId: ID): Promise<TagSuggestion[]> {
 
   // A new-name chip is offered only when no existing tag reached the plain band.
   if (suggestions.length === 0) {
-    suggestions.push(...await newTagSuggestion(note, availableTags(noteId, tags, noteTags, rejections)));
+    suggestions.push(...await newTagSuggestion(note, tags));
   }
   return suggestions;
 }
 
-function availableTags(
-  noteId: ID,
-  tags: Tag[],
-  noteTags: { noteId: ID; tagId: ID }[],
-  rejections: { noteId: ID; tagId: ID }[],
-): Tag[] {
-  const current = new Set(noteTags.filter((row) => row.noteId === noteId).map((row) => row.tagId));
-  const rejected = new Set(rejections.filter((row) => row.noteId === noteId).map((row) => row.tagId));
-  return tags.filter((tag) => !current.has(tag.id) && !rejected.has(tag.id));
-}
-
-async function newTagSuggestion(note: Note, candidates: Tag[]): Promise<TagSuggestion[]> {
+async function newTagSuggestion(note: Note, tags: Tag[]): Promise<TagSuggestion[]> {
   const words = tokenize(`${note.title} ${note.body}`).length;
-  if (words < 40 || candidates.length === 0) return [];
+  if (words < 40) return [];
   const allNotes = await getAllNotes();
   const terms = await noteTerms(note, allNotes);
   if (terms.length < 2) return [];
+  const name = slugify(terms.join('-'));
+  // Compare against the whole vocabulary, including assigned and rejected tags.
+  if (!name || tags.some(tag => tag.name === name)) return [];
   return [{
     kind: 'new',
-    name: terms.join('-'),
+    name,
     score: CFG.tag.suggest,
     band: 'plain',
     reasons: { centroid: 0, vote: 0, neighbourIds: [] },
@@ -250,7 +242,7 @@ export async function createTagEngine(name: string): Promise<Tag> {
   if (!slug) throw new Error('Tag name cannot be empty');
   const existing = await getTagByName(slug);
   if (existing) return existing;
-  const [nameEmbedding] = await embed([slug], 'passage');
+  const nameEmbedding = engineStatus().modelReady ? (await embed([slug], 'passage'))[0] : undefined;
   const tag: Tag = {
     id: newId(),
     name: slug,

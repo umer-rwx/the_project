@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import type { TagWithCount } from '@/db/hooks'
 import { useTags } from '@/db/hooks'
+import { rebuildAll } from '@/engine/api'
+import { showError } from '../lib/actions'
 import { cn } from '@/lib/utils'
 import { Badge, Kbd, ProgressBar } from './primitives'
 import { SettingsSheet } from './SettingsSheet'
@@ -55,6 +57,17 @@ function NavItem({ to, icon, label, badge, end }: NavItemProps) {
 function ModelStatus() {
   const engine = useEngineStatus()
   if (engine.modelReady) return null
+  if (engine.queued === 0) {
+    return (
+      <div role="alert" className="border-b bg-muted/40 px-3 py-2 text-xs">
+        <p>Semantic indexing unavailable. Keyword search still works.</p>
+        <button className="mt-1 underline" type="button"
+          onClick={() => void rebuildAll().catch(() => showError('Could not start semantic indexing. Check local model files.'))}>
+          Retry MiniLM
+        </button>
+      </div>
+    )
+  }
 
   const percent = statusPercent(engine.progress)
   return (
@@ -62,7 +75,7 @@ function ModelStatus() {
       <div className="flex items-center justify-between text-[11px] font-medium">
         <span className="flex items-center gap-1.5">
           <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
-          Loading model
+          {percent >= 100 ? 'Preparing search' : 'Loading MiniLM'}
         </span>
         <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
       </div>

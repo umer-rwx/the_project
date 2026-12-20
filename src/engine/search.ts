@@ -74,7 +74,7 @@ export async function runSearch(
   const { tags: filterTags, free } = parseQuery(query);
   const filter = await allowedNoteIds(filterTags);
   const limit = opts.limit ?? CFG.search.limit;
-  const mode = opts.mode;
+  let mode: SearchOpts['mode'] = engineStatus().modelReady ? opts.mode : 'keyword';
   const useTags = opts.useTags !== false;
   const hits = new Map<ID, SearchHit>();
   const ranks = { sem: new Map<ID, number>(), kw: new Map<ID, number>() };
@@ -93,9 +93,13 @@ export async function runSearch(
   });
 
   let queryVector: Float32Array | null = null;
-  const modelReady = engineStatus().modelReady || mode === 'semantic';
-  if (free && modelReady && (mode === 'semantic' || mode === 'hybrid')) {
-    [queryVector] = await embed([free], 'query');
+  if (free && mode !== 'keyword') {
+    try {
+      [queryVector] = await embed([free], 'query');
+    } catch {
+      // A failed worker must not discard the keyword results already computed.
+      mode = 'keyword';
+    }
   }
 
   const noteTagRows = await getAllNoteTags();

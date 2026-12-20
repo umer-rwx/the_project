@@ -12,7 +12,8 @@ import {
   putLinks,
   putNoteTag,
   putRejection,
-  putTag,
+  getSetting,
+  setSetting,
   deleteNoteTag,
   deleteNote,
 } from '../db/repositories';
@@ -22,12 +23,9 @@ import type { ID, Tag } from '../types';
 import { chunkNote } from './chunk';
 import {
   embed,
-  embedSource,
-  embedWithSource,
   engineStatus as embedStatus,
   initEmbeddings,
   onEngineStatus as onEmbedStatus,
-  onModelUpgrade,
 } from './embed';
 import { keywordIndex } from './keyword';
 import { runSearch } from './search';
@@ -44,16 +42,14 @@ import { relatedNotes as relatedNotesEngine } from './related';
 import { buildGraph as buildGraphEngine } from './graph';
 import { cosine, vectorIndex } from './vectors';
 
-// Start the worker/model at app start (the "hello" spike). Until it resolves,
-// search falls back to keyword results and the palette shows progress.
-void initEmbeddings();
-// Indices live only in memory, so every page load must rebuild them from
-// IndexedDB. Without this, notes saved in an earlier session are invisible to
-// search until the user manually clicks "Load sample workspace" or "Reindex".
-void rebuildAll();
-// If the real model arrives after fallback indexing, re-embed. Chunk source
-// tracking in indexNote makes this safe without clearing chunks first.
-onModelUpgrade(() => { void rebuildAll(); });
+// Startup and retry restore the semantic index before advertising semantic search.
+let rebuilding = 0;
+let restoreFailed = false;
+const listeners = new Set<(status: ReturnType<typeof engineStatus>) => void>();
+function notifyStatus() {
+  for (const cb of listeners) cb(engineStatus());
+}
+onEmbedStatus(notifyStatus);
 
 export type SearchMode = 'keyword' | 'semantic' | 'hybrid';
 export interface SearchOpts { mode: SearchMode; limit?: number; useTags?: boolean }
@@ -67,20 +63,21 @@ export interface SearchResult { hits: SearchHit[]; tagHits: TagHit[]; ms: number
 
 export async function search(query: string, opts: SearchOpts, seq: number): Promise<SearchResult> {
   try {
-    return await runSearch(query, opts, seq);
+    const effective = engineStatus().modelReady ? opts : { ...opts, mode: 'keyword' as const };
+    return await runSearch(query, effective, seq);
   } catch {
-    // Database failures must not break the palette; there is no model error
-    // path here because embedding always resolves (local fallback).
     return { hits: [], tagHits: [], ms: 0, seq };
   }
 }
 
 export function engineStatus(): { modelReady: boolean; progress: number; queued: number } {
   const { modelReady, progress, queued } = embedStatus();
-  return { modelReady, progress, queued };
+  return { modelReady: modelReady && !rebuilding && !restoreFailed, progress, queued: queued + rebuilding };
 }
 export function onEngineStatus(cb: (s: ReturnType<typeof engineStatus>) => void): () => void {
-  return onEmbedStatus((s) => cb({ modelReady: s.modelReady, progress: s.progress, queued: s.queued }));
+  listeners.add(cb);
+  cb(engineStatus());
+  return () => listeners.delete(cb);
 }
 
 /** Chunk, embed changed chunks, update note vector, keyword index, links. Idempotent. */
@@ -91,48 +88,44 @@ export async function indexNote(noteId: ID): Promise<void> {
   // Keyword search is available immediately, before embeddings finish.
   keywordIndex.add(note);
 
-  const prepared = chunkNote(note.title, note.body);
-  const previous = await getChunks(noteId);
-  const byIndex = new Map(previous.map((chunk) => [chunk.idx, chunk]));
-  const source = embedSource();
-  const toEmbed: { idx: number; embedded: string }[] = [];
-  for (const part of prepared) {
-    const old = byIndex.get(part.idx);
-    // Re-embed when the text changed OR the stored vector came from the other
-    // embedder (e.g. hash chunks left over from before the model was bundled).
-    if (!old || old.hash !== part.hash || old.source !== source) {
-      toEmbed.push({ idx: part.idx, embedded: part.embedded });
-    }
+  // During a slow or failed start, return promptly so the editor can index
+  // later saves by keyword. Restoration re-reads the latest persisted notes.
+  if (embedStatus().modelReady) {
+    const prepared = chunkNote(note.title, note.body);
+    const previous = await getChunks(noteId);
+    const cached = new Map(previous.filter(chunk =>
+      chunk.source === 'model' && chunk.embedding instanceof Float32Array &&
+      chunk.embedding.length === CFG.dim
+    ).map(chunk => [chunk.idx, chunk]));
+    const reusable = prepared.map(part => {
+      const old = cached.get(part.idx);
+      return old?.hash === part.hash ? old : undefined;
+    });
+    const changed = prepared.filter((_, i) => !reusable[i]);
+    const vectors = changed.length ? await embed(changed.map(part => part.embedded), 'passage') : [];
+    let at = 0;
+    const chunks = prepared.map((part, i) => reusable[i] ?? {
+      id: newId(), noteId, idx: part.idx, text: part.text, hash: part.hash,
+      embedding: vectors[at++], source: 'model' as const,
+    });
+
+    // Never discard the old chunks until model inference has succeeded.
+    const committed = await db.transaction('rw', db.notes, db.chunks, async () => {
+      const latest = await getNote(noteId);
+      if (!latest || latest.title !== note.title || latest.body !== note.body) return false;
+      await deleteChunks(noteId);
+      await putChunks(chunks);
+      vectorIndex.add(noteId, chunks);
+      await db.notes.update(noteId, {
+        embedding: vectorIndex.getNoteVector(noteId),
+        textHash: hashText(`${note.title}\n${note.body}`),
+      });
+      return true;
+    });
+    if (!committed) return;
+  } else {
+    vectorIndex.remove(noteId);
   }
-  const result = toEmbed.length
-    ? await embedWithSource(toEmbed.map((part) => part.embedded), 'passage')
-    : { vectors: [] as Float32Array[], source };
-  const vectors = result.vectors;
-
-  let embeddedAt = 0;
-  const chunks = prepared.map((part) => {
-    const old = byIndex.get(part.idx);
-    if (old && old.hash === part.hash && old.source === source) {
-      return {
-        id: old.id, noteId, idx: part.idx,
-        text: part.text, hash: part.hash, embedding: old.embedding, source: old.source,
-      };
-    }
-    return {
-      id: newId(), noteId, idx: part.idx,
-      text: part.text, hash: part.hash, embedding: vectors[embeddedAt++], source: result.source,
-    };
-  });
-
-  await deleteChunks(noteId);
-  await putChunks(chunks);
-  vectorIndex.add(noteId, chunks);
-
-  const noteVector = vectorIndex.getNoteVector(noteId);
-  await db.notes.update(noteId, {
-    embedding: noteVector,
-    textHash: hashText(`${note.title}\n${note.body}`),
-  });
 
   // Resolve [[Title]] links case-insensitively whenever a note is indexed.
   const titles = [...note.body.matchAll(/\[\[([^\]]+)\]\]/g)]
@@ -158,17 +151,34 @@ export async function removeNote(noteId: ID): Promise<void> {
 }
 
 export async function rebuildAll(onProgress?: (done: number, total: number) => void): Promise<void> {
-  keywordIndex.clear();
-  vectorIndex.clear();
-  const notes = await getAllNotes();
-  // Make every note keyword-searchable immediately, before any embedding wait.
-  for (const note of notes) keywordIndex.add(note);
-  for (let i = 0; i < notes.length; i++) {
-    await indexNote(notes[i].id);
-    onProgress?.(i + 1, notes.length);
+  rebuilding++;
+  notifyStatus();
+  try {
+    const existing = await getAllNotes();
+    keywordIndex.clear();
+    vectorIndex.clear();
+    invalidateTagStats();
+    for (const note of existing) keywordIndex.add(note);
+    await initEmbeddings();
+    await ensureNameEmbeddings();
+    // Notes can be created, edited or deleted while the worker loads.
+    const notes = await getAllNotes();
+    for (let i = 0; i < notes.length; i++) {
+      await indexNote(notes[i].id);
+      onProgress?.(i + 1, notes.length);
+    }
+    invalidateTagStats();
+    restoreFailed = false;
+  } catch (error) {
+    restoreFailed = true;
+    throw error;
+  } finally {
+    rebuilding--;
+    notifyStatus();
   }
-  invalidateTagStats();
 }
+
+void rebuildAll().catch(error => console.error('Semantic indexing unavailable. Keyword search remains available.', error));
 
 export interface TagSuggestion {
   kind: 'existing' | 'new';
@@ -181,19 +191,26 @@ export function suggestTags(noteId: ID): Promise<TagSuggestion[]> {
 
 async function ensureNameEmbeddings(): Promise<Tag[]> {
   const tags = await getAllTags();
-  const missing = tags.filter((tag) => !tag.nameEmbedding);
+  // Legacy tag names carry no source field. Refresh them once using the
+  // existing settings table and update only the derived vector column.
+  const key = 'tag-name-embeddings:' + CFG.model + ':q8';
+  const migrated = await getSetting<boolean>(key);
+  const missing = tags.filter(tag => !migrated || !(tag.nameEmbedding instanceof Float32Array)
+    || tag.nameEmbedding.length !== CFG.dim);
   if (missing.length) {
-    const vectors = await embed(missing.map((tag) => tag.name), 'passage');
+    const vectors = await embed(missing.map(tag => tag.name), 'passage');
     for (let i = 0; i < missing.length; i++) {
       missing[i].nameEmbedding = vectors[i];
-      await putTag(missing[i]);
+      await db.tags.update(missing[i].id, { nameEmbedding: vectors[i] });
     }
   }
+  if (!migrated) await setSetting(key, true);
   return tags;
 }
 
 export async function matchTagName(typed: string): Promise<{ lexical: Tag[]; similar: { tag: Tag; sim: number }[] }> {
-  const tags = await ensureNameEmbeddings();
+  const ready = engineStatus().modelReady;
+  const tags = ready ? await ensureNameEmbeddings() : await getAllTags();
   const needle = slugify(typed);
   const lexical = tags
     .filter((tag) => {
@@ -205,6 +222,7 @@ export async function matchTagName(typed: string): Promise<{ lexical: Tag[]; sim
     .sort((a, b) => a.name.localeCompare(b.name));
 
   if (!needle) return { lexical: [], similar: [] };
+  if (!ready) return { lexical, similar: [] };
   const [typedVector] = await embed([needle], 'query');
   const similar = tags
     .filter((tag) => !lexical.includes(tag) && tag.nameEmbedding)

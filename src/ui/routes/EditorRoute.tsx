@@ -127,7 +127,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
             {!engine.modelReady ? (
               <span
                 className="hidden text-[10px] text-muted-foreground sm:inline"
-                title={`Model loading: ${Math.round(percent)}%`}
+                title={engine.queued ? `Preparing semantic search: ${Math.round(percent)}%` : 'Retry MiniLM in the sidebar'}
               >
                 keyword only
               </span>
@@ -136,7 +136,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
               {saveState === 'saving' || saveState === 'indexing' ? (
                 <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
               ) : null}
-              {labels[saveState]}
+              {saveState === 'indexed' && !engine.modelReady ? 'Saved' : labels[saveState]}
             </span>
             <AlertDialog.Root open={confirming} onOpenChange={open => {
               if (!deleting) setConfirming(open)

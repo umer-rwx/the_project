@@ -266,10 +266,10 @@ export function SearchPalette() {
           {!engine.modelReady ? (
             <div className="shrink-0 border-b bg-muted/40 px-3 py-2">
               <div className="flex items-center justify-between text-[11px] font-medium">
-                <span>Keyword only — model loading</span>
-                <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
+                <span>{engine.queued ? 'Keyword only — preparing semantic search' : 'Keyword only — retry MiniLM in the sidebar'}</span>
+                {engine.queued > 0 && <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>}
               </div>
-              <ProgressBar className="mt-1.5" value={percent} />
+              {engine.queued > 0 && <ProgressBar className="mt-1.5" value={percent} />}
             </div>
           ) : null}
 
