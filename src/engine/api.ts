@@ -22,6 +22,8 @@ import type { ID, Tag } from '../types';
 import { chunkNote } from './chunk';
 import {
   embed,
+  embedSource,
+  embedWithSource,
   engineStatus as embedStatus,
   initEmbeddings,
   onEngineStatus as onEmbedStatus,
@@ -49,14 +51,9 @@ void initEmbeddings();
 // IndexedDB. Without this, notes saved in an earlier session are invisible to
 // search until the user manually clicks "Load sample workspace" or "Reindex".
 void rebuildAll();
-// If the Hub model arrives after fallback indexing, discard the fallback chunks
-// and re-embed everything with the real model exactly once per session.
-onModelUpgrade(() => {
-  void (async () => {
-    await db.chunks.clear();
-    await rebuildAll();
-  })();
-});
+// If the real model arrives after fallback indexing, re-embed. Chunk source
+// tracking in indexNote makes this safe without clearing chunks first.
+onModelUpgrade(() => { void rebuildAll(); });
 
 export type SearchMode = 'keyword' | 'semantic' | 'hybrid';
 export interface SearchOpts { mode: SearchMode; limit?: number; useTags?: boolean }
@@ -97,25 +94,33 @@ export async function indexNote(noteId: ID): Promise<void> {
   const prepared = chunkNote(note.title, note.body);
   const previous = await getChunks(noteId);
   const byIndex = new Map(previous.map((chunk) => [chunk.idx, chunk]));
+  const source = embedSource();
   const toEmbed: { idx: number; embedded: string }[] = [];
   for (const part of prepared) {
     const old = byIndex.get(part.idx);
-    if (!old || old.hash !== part.hash) toEmbed.push({ idx: part.idx, embedded: part.embedded });
+    // Re-embed when the text changed OR the stored vector came from the other
+    // embedder (e.g. hash chunks left over from before the model was bundled).
+    if (!old || old.hash !== part.hash || old.source !== source) {
+      toEmbed.push({ idx: part.idx, embedded: part.embedded });
+    }
   }
-  const vectors = toEmbed.length ? await embed(toEmbed.map((part) => part.embedded), 'passage') : [];
+  const result = toEmbed.length
+    ? await embedWithSource(toEmbed.map((part) => part.embedded), 'passage')
+    : { vectors: [] as Float32Array[], source };
+  const vectors = result.vectors;
 
   let embeddedAt = 0;
   const chunks = prepared.map((part) => {
     const old = byIndex.get(part.idx);
-    if (old && old.hash === part.hash) {
+    if (old && old.hash === part.hash && old.source === source) {
       return {
         id: old.id, noteId, idx: part.idx,
-        text: part.text, hash: part.hash, embedding: old.embedding,
+        text: part.text, hash: part.hash, embedding: old.embedding, source: old.source,
       };
     }
     return {
       id: newId(), noteId, idx: part.idx,
-      text: part.text, hash: part.hash, embedding: vectors[embeddedAt++],
+      text: part.text, hash: part.hash, embedding: vectors[embeddedAt++], source: result.source,
     };
   });
 
