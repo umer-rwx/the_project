@@ -8,9 +8,9 @@ import { useNotes, useTags } from '@/db/hooks'
 import type { TagWithCount } from '@/db/hooks'
 import {
   search as apiSearch,
+  type SearchResult,
   type SearchHit,
   type SearchMode,
-  type TagHit,
 } from '@/engine/api'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,21 @@ import { errorMessage, showError } from '../lib/actions'
 import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
 import { useUiStore } from '../store'
 import { Kbd, ProgressBar } from './primitives'
+
+import { effectiveMode, filterHits, scheduleSearch, splitQuery, toggleFilter } from '../lib/palette'
+import { SearchSnippet } from './SearchSnippet'
+
+function startSearch(mode: SearchMode) {
+  const ts = Date.now()
+  void logEvent('search_start', { mode, ts }).catch(() => showError('Could not log search'))
+  return ts
+}
+
+function recordOpen(noteId: string, rank: number, started: number | null, mode: SearchMode, queryLength: number) {
+  void logEvent('search_open', {
+    noteId, rank, mode, queryLength, ms: started ? Date.now() - started : 0,
+  }).catch(() => showError('Could not log opened result'))
+}
 
 const MODES: SearchMode[] = ['keyword', 'semantic', 'hybrid']
 
@@ -65,12 +80,19 @@ export function SearchPalette() {
   const debug = useUiStore((state) => state.debug)
   const setDebug = useUiStore((state) => state.setDebug)
 
-  const [hits, setHits] = useState<SearchHit[]>([])
-  const [tagHits, setTagHits] = useState<TagHit[]>([])
-  const [ms, setMs] = useState(0)
+  const [response, setResponse] = useState<{
+    query: string; mode: SearchMode; result?: SearchResult; preview: boolean; failed?: boolean
+  }>()
   const [active, setActive] = useState(0)
-  const [searching, setSearching] = useState(false)
-  const [provisional, setProvisional] = useState(false)
+  const { filters, text } = splitQuery(query)
+  const target = effectiveMode(mode, engine.modelReady, text)
+  const current = response?.query === query && (response.mode === target ||
+    (response.mode === 'keyword' && target !== 'keyword' && response.result)) ? response : undefined
+  const hits = filterHits(current?.result?.hits ?? [], filters, tags ?? [])
+  const tagHits = current?.result?.tagHits ?? []
+  const provisional = current && (current.preview || current.mode !== target)
+  const searching = Boolean(query.trim() && (!current || provisional))
+  const ms = Math.round(current?.result?.ms ?? 0)
 
   const seqRef = useRef(0)
   const startRef = useRef<number | null>(null)
@@ -86,75 +108,30 @@ export function SearchPalette() {
   }, [open])
 
   useEffect(() => {
-    if (!open) return
-    const typed = query.trim()
-
-    if (!typed) {
-      // The input handler clears results when the query becomes empty.
-      seqRef.current += 1
-      return
-    }
-
+    if (!open || !query.trim()) return
     const seq = ++seqRef.current
     if (startRef.current === null) {
-      startRef.current = Date.now()
-      void logEvent('search_start', { mode, ts: startRef.current })
+      startRef.current = startSearch(mode)
     }
-    queueMicrotask(() => setSearching(true))
+    return scheduleSearch(apiSearch, query.trim(), target, seq, (result, preview) => {
+      if (seq !== seqRef.current) return
+      setResponse({ query, mode: target, result, preview })
+      setActive(0)
+    }, error => {
+      if (seq !== seqRef.current) return
+      setResponse({ query, mode: target, failed: true, preview: false })
+      showError(errorMessage(error, 'Search failed'))
+    })
+  }, [open, query, mode, target])
 
-    let cancelled = false
-    let finalDone = false
-    const timer = window.setTimeout(() => {
-      void apiSearch(typed, { mode: 'keyword', limit: 20, useTags: true }, seq)
-        .then((result) => {
-          if (cancelled || seq !== seqRef.current || finalDone) return
-          setHits(result.hits)
-          setTagHits(result.tagHits)
-          setMs(result.ms)
-          setActive(0)
-          setProvisional(mode !== 'keyword')
-          setSearching(mode === 'keyword')
-        })
-        .catch((error: unknown) => {
-          if (cancelled || seq !== seqRef.current) return
-          showError(errorMessage(error, 'Keyword search failed'))
-          setSearching(false)
-        })
-
-      if (mode !== 'keyword') {
-        void apiSearch(typed, { mode, limit: 20, useTags: true }, seq)
-          .then((result) => {
-            if (cancelled || seq !== seqRef.current) return
-            finalDone = true
-            setHits(result.hits)
-            setTagHits(result.tagHits)
-            setMs(result.ms)
-            setActive(0)
-            setProvisional(false)
-            setSearching(false)
-          })
-          .catch((error: unknown) => {
-            if (cancelled || seq !== seqRef.current) return
-            showError(errorMessage(error, 'Search failed'))
-            setSearching(false)
-          })
-      }
-    }, 120)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [open, query, mode])
+  useEffect(() => {
+    if (open) document.getElementById(`search-hit-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
 
   function clearResults() {
-    seqRef.current += 1
-    setHits([])
-    setTagHits([])
-    setMs(0)
+    seqRef.current++
+    setResponse(undefined)
     setActive(0)
-    setSearching(false)
-    setProvisional(false)
   }
 
   function closePalette() {
@@ -169,35 +146,34 @@ export function SearchPalette() {
   }
 
   function handleQueryChange(next: string) {
+    if (next === query) return
+    clearResults()
     setQuery(next)
-    if (!next.trim()) clearResults()
+    if (!next.trim()) startRef.current = null
   }
 
   function applyTagFilter(name: string) {
-    const withoutTag = query
-      .replace(/(?:^|\s)#[\w-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-    setQuery(withoutTag ? `#${name} ${withoutTag}` : `#${name}`)
+    handleQueryChange(toggleFilter(query, name))
     inputRef.current?.focus()
   }
 
-  async function openResult(index: number) {
+  function tagKey(event: ReactKeyboardEvent<HTMLButtonElement>, name: string) {
+    if (event.key === 'Tab' && !event.shiftKey && !filters.includes(name)) {
+      event.preventDefault()
+      applyTagFilter(name)
+    }
+  }
+
+  function openResult(index: number) {
     const hit = hits[index]
     if (!hit) return
-    const started = startRef.current
-    await logEvent('search_open', {
-      noteId: hit.noteId,
-      rank: index + 1,
-      ms: started ? Date.now() - started : 0,
-      mode,
-      queryLength: query.length,
-    })
+    recordOpen(hit.noteId, index + 1, startRef.current, mode, query.length)
     closePalette()
     navigate(`/n/${hit.noteId}`)
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setActive((index) => Math.min(index + 1, Math.max(0, hits.length - 1)))
@@ -230,6 +206,10 @@ export function SearchPalette() {
               onChange={(event) => handleQueryChange(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Search notes…"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="search-hits"
+              aria-activedescendant={hits[active] ? `search-hit-${active}` : undefined}
               aria-label="Search query"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
@@ -261,7 +241,10 @@ export function SearchPalette() {
               type="single"
               value={mode}
               onValueChange={(value) => {
-                if (value) setMode(value as SearchMode)
+                if (value && value !== mode) {
+                  clearResults()
+                  setMode(value as SearchMode)
+                }
               }}
               className="flex gap-1 rounded-md bg-muted p-0.5"
             >
@@ -290,6 +273,18 @@ export function SearchPalette() {
             </div>
           ) : null}
 
+          {filters.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b px-3 py-2">
+              {filters.map(name => (
+                <button key={name} type="button" aria-label={`Remove filter #${name}`}
+                  onClick={() => applyTagFilter(name)}
+                  className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20">
+                  #{name}<X className="size-3" />
+                </button>
+              ))}
+            </div>
+          )}
+
           {tagHits.length > 0 ? (
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -301,6 +296,8 @@ export function SearchPalette() {
                 return (
                   <button
                     key={hit.tagId}
+                    aria-pressed={filters.includes(tag.name)}
+                    onKeyDown={event => tagKey(event, tag.name)}
                     type="button"
                     onClick={() => applyTagFilter(tag.name)}
                     className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
@@ -313,13 +310,15 @@ export function SearchPalette() {
             </div>
           ) : null}
 
-          <div role="listbox" className="max-h-[46vh] min-h-28 overflow-y-auto p-1.5">
+          <div id="search-hits" role="listbox" aria-label="Search results" aria-busy={searching} className="max-h-[46vh] min-h-28 overflow-y-auto p-1.5">
             {!query.trim() ? (
               <div className="flex h-24 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground">
                 <CircleHelp className="size-5" />
                 <p>Search by a word, a phrase, or a half-remembered idea.</p>
                 <p className="text-[10px]">Prefix with #tag to filter by tag.</p>
               </div>
+            ) : current?.failed ? (
+              <p role="alert" className="p-4 text-center text-xs">Search failed. Edit the query to try again.</p>
             ) : hits.length === 0 && !searching ? (
               <p className="px-3 py-8 text-center text-xs text-muted-foreground">
                 No results for “{query.trim()}”.
@@ -334,6 +333,7 @@ export function SearchPalette() {
                 return (
                   <div
                     key={hit.noteId}
+                    id={`search-hit-${index}`}
                     role="option"
                     aria-selected={index === active}
                     onMouseEnter={() => setActive(index)}
@@ -351,16 +351,18 @@ export function SearchPalette() {
                         {hit.score.toFixed(2)}
                       </span>
                     </div>
-                    {/* Snippet HTML is generated by our own search engine (it only adds <mark>). */}
                     <p
                       className="mt-0.5 line-clamp-2 text-xs text-muted-foreground [&_mark]:rounded [&_mark]:bg-primary/20 [&_mark]:text-foreground"
-                      dangerouslySetInnerHTML={{ __html: hit.snippet }}
-                    />
+                    >
+                      <SearchSnippet text={hit.snippet} keyword={hit.parts.kw !== undefined} />
+                    </p>
                     {matchedTags.length > 0 ? (
                       <div className="mt-1 flex flex-wrap gap-1">
                         {matchedTags.slice(0, 4).map((tag) => (
                           <button
                             key={tag.id}
+                            aria-pressed={filters.includes(tag.name)}
+                            onKeyDown={event => tagKey(event, tag.name)}
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation()
@@ -381,12 +383,13 @@ export function SearchPalette() {
           </div>
 
           <div className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
-            <span className="tabular-nums">
-              {hits.length} results, {ms} ms, {mode}
+            <span role="status" className="tabular-nums">
+              {hits.length} results, {ms} ms, {provisional ? 'keyword' : target}
             </span>
             <span className="flex items-center gap-1.5">
               <Kbd>↑↓</Kbd> navigate
               <Kbd>↵</Kbd> open
+              <Kbd>Tab</Kbd> filter
               <Kbd>esc</Kbd> close
             </span>
           </div>

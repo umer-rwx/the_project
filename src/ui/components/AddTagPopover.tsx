@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Popover } from 'radix-ui'
 import { Plus, Tag as TagIcon } from 'lucide-react'
@@ -8,115 +8,89 @@ import {
   createTag,
   matchTagName,
 } from '@/engine/api'
-import type { Tag } from '@/types'
+import { useNoteTags } from '@/db/hooks'
+import { slugify } from '@/lib/text'
+import { scheduleMatch, tagRows, type TagRow } from '../lib/tagMatching'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { errorMessage, showError } from '../lib/actions'
 import { Badge, Input } from './primitives'
 
-type MatchRow = { kind: 'lexical' | 'similar'; tag: Tag; sim?: number }
-type Row = MatchRow | { kind: 'create'; name: string }
-
 export function AddTagPopover({ noteId }: { noteId: string }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [matches, setMatches] = useState<MatchRow[]>([])
+  const assigned = useNoteTags(noteId)
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof matchTagName>>>()
+  const [failure, setFailure] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [active, setActive] = useState(0)
   const [busy, setBusy] = useState(false)
-  const seqRef = useRef(0)
+  const saving = useRef(false)
+  const typed = query.trim()
+  const slug = slugify(typed)
+  const pending = Boolean(slug && !failure && (!matches || !assigned))
+  const duplicate = assigned?.some(row => row.tag?.name === slug)
+  const rows = matches && assigned && !duplicate
+    ? tagRows(typed, matches, new Set(assigned.map(row => row.tagId)))
+    : []
+  const similar = matches?.similar[0]?.tag
 
-  useEffect(() => {
-    const typed = query.trim()
-    if (!typed) {
-      // The input handler clears the results when the query becomes empty.
-      seqRef.current += 1
-      return
-    }
-
-    const seq = ++seqRef.current
-    const timer = window.setTimeout(() => {
-      void matchTagName(typed)
-        .then((result) => {
-          if (seq !== seqRef.current) return
-          setMatches([
-            ...result.lexical.map((tag): MatchRow => ({ kind: 'lexical', tag })),
-            ...result.similar.map((item): MatchRow => ({
-              kind: 'similar',
-              tag: item.tag,
-              sim: item.sim,
-            })),
-          ])
-          setActive(0)
-        })
-        .catch((error: unknown) => {
-          if (seq === seqRef.current) showError(errorMessage(error, 'Tag lookup failed'))
-        })
-    }, 100)
-
-    return () => window.clearTimeout(timer)
-  }, [query])
-
-  function changeOpen(next: boolean) {
-    setOpen(next)
-    if (!next) {
-      seqRef.current += 1
-      setQuery('')
-      setMatches([])
-      setActive(0)
-    }
-  }
+  useLayoutEffect(() => {
+    if (!open || !slug) return
+    return scheduleMatch(matchTagName, query.trim(), setMatches, error => {
+      setFailure(errorMessage(error, 'Tag lookup failed'))
+    })
+  }, [open, query, slug, attempt])
 
   function handleQueryChange(next: string) {
     setQuery(next)
-    if (!next.trim()) {
-      seqRef.current += 1
-      setMatches([])
-      setActive(0)
-    }
+    setMatches(undefined)
+    setFailure('')
+    setActive(0)
   }
 
-  async function pick(row: Row) {
-    const name = row.kind === 'create' ? row.name.trim() : row.tag.name
-    if (!name || busy) return
+  function changeOpen(next: boolean) {
+    setOpen(next)
+    if (!next) handleQueryChange('')
+  }
 
+  async function pick(row: TagRow) {
+    if (saving.current || pending || duplicate || !assigned) return
+    saving.current = true
     setBusy(true)
     try {
-      const tag = row.kind === 'create' ? await createTag(name) : row.tag
+      const tag = row.kind === 'create' ? await createTag(row.name) : row.tag
+      if (assigned.some(item => item.tagId === tag.id)) {
+        toast.info('Tag already applied')
+        return
+      }
       await applyTag(noteId, tag.id, 'manual')
       toast.success(`Tagged #${tag.name}`)
       changeOpen(false)
     } catch (error) {
-      showError(errorMessage(error, 'Could not add tag'), () => void pick(row))
+      showError(errorMessage(error, 'Could not add tag'))
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    const typed = query.trim()
-    if (event.key === 'ArrowDown') {
+    if (event.nativeEvent.isComposing || !rows.length) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      setActive((index) => Math.min(index + 1, rows.length - 1))
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActive((index) => Math.max(index - 1, 0))
+      const delta = event.key === 'ArrowDown' ? 1 : -1
+      const next = Math.max(0, Math.min(active + delta, rows.length - 1))
+      setActive(next)
+      document.getElementById(`tag-match-${next}`)?.scrollIntoView({ block: 'nearest' })
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      if ((event.metaKey || event.ctrlKey) && typed) {
-        const createRow = rows.find((row) => row.kind === 'create')
-        if (createRow) void pick(createRow)
-        return
-      }
-      const row = rows[active]
+      const row = event.metaKey || event.ctrlKey
+        ? rows.find(item => item.kind === 'create')
+        : rows[active]
       if (row) void pick(row)
     }
   }
-
-  const typed = query.trim()
-  const rows: Row[] = [
-    ...matches,
-    ...(typed ? [{ kind: 'create' as const, name: typed }] : []),
-  ]
 
   return (
     <Popover.Root open={open} onOpenChange={changeOpen}>
@@ -133,6 +107,8 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
         >
           <Input
             autoFocus
+            disabled={busy}
+            aria-busy={pending || busy}
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
             onKeyDown={handleKeyDown}
@@ -147,8 +123,23 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
               </p>
             ) : null}
 
+            <div role="status" className="text-xs text-muted-foreground">
+              {failure ? (
+                <p>{failure} <button type="button" className="underline" onClick={() => {
+                  setFailure('')
+                  setAttempt(n => n + 1)
+                }}>Retry</button></p>
+              ) : typed && !slug ? 'Enter a tag containing letters or numbers.'
+                : duplicate ? 'Tag already applied.'
+                : pending ? 'Finding tags…'
+                : busy ? 'Adding tag…'
+                : similar && rows.some(row => row.kind === 'create') ? `Similar to #${similar.name}`
+                : null}
+            </div>
+
             {rows.map((row, index) => (
               <button
+                id={`tag-match-${index}`}
                 key={row.kind === 'create' ? 'create' : `${row.kind}-${row.tag.id}`}
                 type="button"
                 disabled={busy}
