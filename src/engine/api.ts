@@ -19,7 +19,7 @@ import {
 } from '../db/repositories';
 import { hashText, slugify, editDistance } from '../lib/text';
 import { db } from '../db/schema';
-import type { ID, Tag } from '../types';
+import type { ID, Note, Tag } from '../types';
 import { chunkNote } from './chunk';
 import {
   embed,
@@ -45,6 +45,7 @@ import { cosine, vectorIndex } from './vectors';
 // Startup and retry restore the semantic index before advertising semantic search.
 let rebuilding = 0;
 let restoreFailed = false;
+let activeRebuild: Promise<void> | undefined;
 const listeners = new Set<(status: ReturnType<typeof engineStatus>) => void>();
 function notifyStatus() {
   for (const cb of listeners) cb(engineStatus());
@@ -80,6 +81,62 @@ export function onEngineStatus(cb: (s: ReturnType<typeof engineStatus>) => void)
   return () => listeners.delete(cb);
 }
 
+function buildTitleMap(notes: Note[]): Map<string, ID> {
+  const byTitle = new Map<string, ID>();
+  for (const note of notes) {
+    const key = note.title.toLowerCase();
+    if (!byTitle.has(key)) byTitle.set(key, note.id);
+  }
+  return byTitle;
+}
+
+async function syncNoteVectors(note: Note): Promise<boolean> {
+  const prepared = chunkNote(note.title, note.body);
+  const previous = await getChunks(note.id);
+  const cached = new Map(previous.filter(chunk =>
+    chunk.source === 'model' && chunk.embedding instanceof Float32Array &&
+    chunk.embedding.length === CFG.dim
+  ).map(chunk => [chunk.idx, chunk]));
+  const reusable = prepared.map(part => {
+    const old = cached.get(part.idx);
+    return old?.hash === part.hash ? old : undefined;
+  });
+  const changed = prepared.filter((_, i) => !reusable[i]);
+  const vectors = changed.length ? await embed(changed.map(part => part.embedded), 'passage') : [];
+  let at = 0;
+  const chunks = prepared.map((part, i) => reusable[i] ?? {
+    id: newId(), noteId: note.id, idx: part.idx, text: part.text, hash: part.hash,
+    embedding: vectors[at++], source: 'model' as const,
+  });
+
+  // Never discard the old chunks until model inference has succeeded.
+  return db.transaction('rw', db.notes, db.chunks, async () => {
+    const latest = await getNote(note.id);
+    if (!latest || latest.title !== note.title || latest.body !== note.body) return false;
+    await deleteChunks(note.id);
+    await putChunks(chunks);
+    vectorIndex.add(note.id, chunks);
+    await db.notes.update(note.id, {
+      embedding: vectorIndex.getNoteVector(note.id),
+      textHash: hashText(`${note.title}\n${note.body}`),
+    });
+    return true;
+  });
+}
+
+async function syncNoteLinks(note: Note, titleMap: Map<string, ID>): Promise<void> {
+  // Resolve [[Title]] links case-insensitively whenever a note is indexed.
+  const linked = new Set<ID>();
+  for (const match of note.body.matchAll(/\[\[([^\]]+)\]\]/g)) {
+    const title = match[1].trim().toLowerCase();
+    if (!title) continue;
+    const targetId = titleMap.get(title);
+    if (targetId && targetId !== note.id) linked.add(targetId);
+  }
+  await deleteLinks(note.id);
+  await putLinks([...linked].map((toId) => ({ fromId: note.id, toId })));
+}
+
 /** Chunk, embed changed chunks, update note vector, keyword index, links. Idempotent. */
 export async function indexNote(noteId: ID): Promise<void> {
   const note = await getNote(noteId);
@@ -91,55 +148,12 @@ export async function indexNote(noteId: ID): Promise<void> {
   // During a slow or failed start, return promptly so the editor can index
   // later saves by keyword. Restoration re-reads the latest persisted notes.
   if (embedStatus().modelReady) {
-    const prepared = chunkNote(note.title, note.body);
-    const previous = await getChunks(noteId);
-    const cached = new Map(previous.filter(chunk =>
-      chunk.source === 'model' && chunk.embedding instanceof Float32Array &&
-      chunk.embedding.length === CFG.dim
-    ).map(chunk => [chunk.idx, chunk]));
-    const reusable = prepared.map(part => {
-      const old = cached.get(part.idx);
-      return old?.hash === part.hash ? old : undefined;
-    });
-    const changed = prepared.filter((_, i) => !reusable[i]);
-    const vectors = changed.length ? await embed(changed.map(part => part.embedded), 'passage') : [];
-    let at = 0;
-    const chunks = prepared.map((part, i) => reusable[i] ?? {
-      id: newId(), noteId, idx: part.idx, text: part.text, hash: part.hash,
-      embedding: vectors[at++], source: 'model' as const,
-    });
-
-    // Never discard the old chunks until model inference has succeeded.
-    const committed = await db.transaction('rw', db.notes, db.chunks, async () => {
-      const latest = await getNote(noteId);
-      if (!latest || latest.title !== note.title || latest.body !== note.body) return false;
-      await deleteChunks(noteId);
-      await putChunks(chunks);
-      vectorIndex.add(noteId, chunks);
-      await db.notes.update(noteId, {
-        embedding: vectorIndex.getNoteVector(noteId),
-        textHash: hashText(`${note.title}\n${note.body}`),
-      });
-      return true;
-    });
-    if (!committed) return;
+    if (!(await syncNoteVectors(note))) return;
   } else {
     vectorIndex.remove(noteId);
   }
 
-  // Resolve [[Title]] links case-insensitively whenever a note is indexed.
-  const titles = [...note.body.matchAll(/\[\[([^\]]+)\]\]/g)]
-    .map((match) => match[1].trim().toLowerCase())
-    .filter(Boolean);
-  const allNotes = await getAllNotes();
-  const linked = new Set<ID>();
-  for (const title of titles) {
-    const target = allNotes.find((candidate) => candidate.title.toLowerCase() === title);
-    if (target && target.id !== noteId) linked.add(target.id);
-  }
-  await deleteLinks(noteId);
-  await putLinks([...linked].map((toId) => ({ fromId: noteId, toId })));
-
+  await syncNoteLinks(note, buildTitleMap(await getAllNotes()));
   invalidateTagStats();
 }
 
@@ -150,32 +164,49 @@ export async function removeNote(noteId: ID): Promise<void> {
   invalidateTagStats();
 }
 
-export async function rebuildAll(onProgress?: (done: number, total: number) => void): Promise<void> {
-  rebuilding++;
-  notifyStatus();
-  try {
-    const existing = await getAllNotes();
-    keywordIndex.clear();
-    vectorIndex.clear();
-    invalidateTagStats();
-    for (const note of existing) keywordIndex.add(note);
-    await initEmbeddings();
-    await ensureNameEmbeddings();
-    // Notes can be created, edited or deleted while the worker loads.
-    const notes = await getAllNotes();
-    for (let i = 0; i < notes.length; i++) {
-      await indexNote(notes[i].id);
-      onProgress?.(i + 1, notes.length);
-    }
-    invalidateTagStats();
-    restoreFailed = false;
-  } catch (error) {
-    restoreFailed = true;
-    throw error;
-  } finally {
-    rebuilding--;
-    notifyStatus();
-  }
+export function rebuildAll(onProgress?: (done: number, total: number) => void): Promise<void> {
+  // Serialize rebuilds so concurrent startup/retry/sample loads cannot clear
+  // each other's in-memory indices while still observing newly saved notes.
+  const run = (activeRebuild ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(async () => {
+      rebuilding++;
+      notifyStatus();
+      try {
+        const existing = await getAllNotes();
+        keywordIndex.clear();
+        vectorIndex.clear();
+        invalidateTagStats();
+        for (const note of existing) keywordIndex.add(note);
+        await initEmbeddings();
+        await ensureNameEmbeddings();
+        // Notes can be created, edited or deleted while the worker loads.
+        const notes = await getAllNotes();
+        const titleMap = buildTitleMap(notes);
+        for (let i = 0; i < notes.length; i++) {
+          const latest = await getNote(notes[i].id);
+          if (latest) {
+            keywordIndex.add(latest);
+            if (embedStatus().modelReady && await syncNoteVectors(latest)) {
+              await syncNoteLinks(latest, titleMap);
+            }
+          }
+          onProgress?.(i + 1, notes.length);
+        }
+        invalidateTagStats();
+        restoreFailed = false;
+      } catch (error) {
+        restoreFailed = true;
+        throw error;
+      } finally {
+        rebuilding--;
+        notifyStatus();
+      }
+    });
+  activeRebuild = run;
+  return run.finally(() => {
+    if (activeRebuild === run) activeRebuild = undefined;
+  });
 }
 
 void rebuildAll().catch(error => console.error('Semantic indexing unavailable. Keyword search remains available.', error));
@@ -224,8 +255,9 @@ export async function matchTagName(typed: string): Promise<{ lexical: Tag[]; sim
   if (!needle) return { lexical: [], similar: [] };
   if (!ready) return { lexical, similar: [] };
   const [typedVector] = await embed([needle], 'query');
+  const lexicalIds = new Set(lexical.map((tag) => tag.id));
   const similar = tags
-    .filter((tag) => !lexical.includes(tag) && tag.nameEmbedding)
+    .filter((tag) => !lexicalIds.has(tag.id) && tag.nameEmbedding)
     .map((tag) => ({ tag, sim: cosine(typedVector, tag.nameEmbedding!) }))
     .filter((entry) => entry.sim >= CFG.tag.nameMatch)
     .sort((a, b) => b.sim - a.sim)

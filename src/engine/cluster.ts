@@ -19,7 +19,7 @@ function ensureWorker(): Worker | null {
       pending.delete(event.data.id);
       resolve(event.data.clusters);
     };
-    worker.onerror = () => {
+    worker.onerror = worker.onmessageerror = () => {
       for (const resolve of pending.values()) resolve([]);
       pending.clear();
       worker?.terminate();

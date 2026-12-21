@@ -9,8 +9,11 @@ import {
 import type { ID } from '../types';
 import type { Graph, GraphEdge, GraphNode } from './api';
 import { computeClusters } from './cluster';
+import { groupSet } from './collections';
 import { labelClusters } from './ctfidf';
 import { cosine, vectorIndex } from './vectors';
+
+const EMPTY_TAG_SET: Set<ID> = new Set();
 
 export type GraphView = 'combined' | 'semantic' | 'tags' | 'links';
 
@@ -48,17 +51,13 @@ export async function buildGraph(view: GraphView): Promise<Graph> {
     .slice(0, 300);
   if (visible.length === 0) return { nodes: [], edges: [], clusters: [] };
 
-  const tagsByNote = new Map<ID, Set<ID>>();
-  for (const row of noteTags) {
-    const set = tagsByNote.get(row.noteId) ?? new Set<ID>();
-    set.add(row.tagId);
-    tagsByNote.set(row.noteId, set);
-  }
+  const tagsByNote = groupSet(noteTags, (row) => row.noteId, (row) => row.tagId);
   const linkedPairs = new Set<string>();
   const pairKey = (a: ID, b: ID) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   for (const link of links) linkedPairs.add(pairKey(link.fromId, link.toId));
 
-  const items = visible.map((note) => ({ id: note.id, vector: vectorIndex.getNoteVector(note.id)! }));
+  const vectors = visible.map((note) => vectorIndex.getNoteVector(note.id)!);
+  const items = visible.map((note, index) => ({ id: note.id, vector: vectors[index] }));
   const clusters = await computeClusters(items);
   const labels = labelClusters(clusters, notes);
   const clusterOf = new Map<ID, number>();
@@ -79,14 +78,13 @@ export async function buildGraph(view: GraphView): Promise<Graph> {
 
   const edges: GraphEdge[] = [];
   for (let i = 0; i < visible.length; i++) {
+    const a = visible[i];
+    const vecA = vectors[i];
+    const tagsA = tagsByNote.get(a.id) ?? EMPTY_TAG_SET;
     for (let j = i + 1; j < visible.length; j++) {
-      const a = visible[i];
       const b = visible[j];
-      const cos = cosine(vectorIndex.getNoteVector(a.id)!, vectorIndex.getNoteVector(b.id)!);
-      const tagOverlap = jaccard(
-        tagsByNote.get(a.id) ?? new Set<ID>(),
-        tagsByNote.get(b.id) ?? new Set<ID>(),
-      );
+      const cos = cosine(vecA, vectors[j]);
+      const tagOverlap = jaccard(tagsA, tagsByNote.get(b.id) ?? EMPTY_TAG_SET);
       const linked = linkedPairs.has(pairKey(a.id, b.id));
       let w: number;
       let drawn: boolean;

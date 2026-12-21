@@ -1,13 +1,14 @@
 import { CFG } from '../config';
 import {
-  getAllChunks,
   getAllNoteTags,
   getAllNotes,
   getAllTags,
 } from '../db/repositories';
+import { db } from '../db/schema';
 import type { ID } from '../types';
 import { tokenize, slugify } from '../lib/text';
 import type { SearchHit, SearchOpts, SearchResult, TagHit } from './api';
+import { groupList } from './collections';
 import { embed, engineStatus } from './embed';
 import { keywordIndex } from './keyword';
 import { descendantIds } from './hierarchy';
@@ -52,10 +53,14 @@ function plainSnippet(text: string, width = 200): string {
 }
 
 /** Tag boost b(n) = lambda * max(0, max_t(q . c_t) - floor). */
-async function tagBoost(query: Float32Array, noteId: ID, tagIds: Map<ID, ID[]>): Promise<number> {
+function tagBoost(
+  query: Float32Array,
+  noteId: ID,
+  tagIds: Map<ID, ID[]>,
+  centroids: Map<ID, Float32Array>,
+): number {
   const noteTagIds = tagIds.get(noteId) ?? [];
   if (noteTagIds.length === 0) return 0;
-  const centroids = await getCentroids();
   let best = -Infinity;
   for (const tagId of noteTagIds) {
     const centroid = centroids.get(tagId);
@@ -103,30 +108,29 @@ export async function runSearch(
   }
 
   const noteTagRows = await getAllNoteTags();
-  const tagIds = new Map<ID, ID[]>();
-  for (const row of noteTagRows) {
-    const list = tagIds.get(row.noteId) ?? [];
-    list.push(row.tagId);
-    tagIds.set(row.noteId, list);
-  }
+  const tagIds = groupList(noteTagRows, (row) => row.noteId, (row) => row.tagId);
 
   if (free && queryVector && (mode === 'semantic' || mode === 'hybrid')) {
     const semList = vectorIndex
       .topK(queryVector, CFG.search.pool, CFG.search.minSim)
       .filter((hit) => within(filter, hit.noteId));
 
-    const chunkTexts = new Map((await getAllChunks()).map((chunk) => [chunk.id, chunk.text]));
-    const scored: { noteId: ID; sem: number; boost: number; snippet: string; tagIds: ID[] }[] = [];
-    for (const hit of semList) {
-      const boost = useTags ? await tagBoost(queryVector, hit.noteId, tagIds) : 0;
-      scored.push({
-        noteId: hit.noteId,
-        sem: hit.sim,
-        boost,
-        snippet: plainSnippet(chunkTexts.get(hit.chunkId) ?? ''),
-        tagIds: tagIds.get(hit.noteId) ?? [],
-      });
+    // Load only the winning chunks rather than deserializing the entire chunks table.
+    const chunkRows = semList.length
+      ? await db.chunks.bulkGet(semList.map((hit) => hit.chunkId))
+      : [];
+    const chunkTexts = new Map<ID, string>();
+    for (const chunk of chunkRows) {
+      if (chunk) chunkTexts.set(chunk.id, chunk.text);
     }
+    const centroids = useTags ? await getCentroids() : new Map<ID, Float32Array>();
+    const scored = semList.map((hit) => ({
+      noteId: hit.noteId,
+      sem: hit.sim,
+      boost: useTags ? tagBoost(queryVector!, hit.noteId, tagIds, centroids) : 0,
+      snippet: plainSnippet(chunkTexts.get(hit.chunkId) ?? ''),
+      tagIds: tagIds.get(hit.noteId) ?? [],
+    }));
     scored.sort((a, b) => (b.sem + b.boost) - (a.sem + a.boost));
     scored.forEach((entry, index) => {
       ranks.sem.set(entry.noteId, index + 1);

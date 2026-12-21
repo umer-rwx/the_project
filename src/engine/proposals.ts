@@ -15,9 +15,10 @@ import { hashText, slugify } from '../lib/text';
 import type { ID, Tag } from '../types';
 import type { Proposal } from './api';
 import { clusterCoherence, computeClusters } from './cluster';
+import { groupSet } from './collections';
 import { labelClusters } from './ctfidf';
 import { validParent } from './hierarchy';
-import { createTagEngine, getCentroids } from './tagger';
+import { createTagEngine, getCentroids, invalidateTagStats } from './tagger';
 import { cosine, vectorIndex } from './vectors';
 
 function key(parts: string[]): string {
@@ -32,8 +33,9 @@ export async function computeProposals(): Promise<Proposal[]> {
     getAllDismissals(),
   ]);
   const dismissedKeys = new Set(dismissed.map((row) => row.key));
+  const noteIdSet = new Set(notes.map((note) => note.id));
   const vectors = new Map<ID, Float32Array>(
-    vectorIndex.entries().filter(([id]) => notes.some((note) => note.id === id)),
+    vectorIndex.entries().filter(([id]) => noteIdSet.has(id)),
   );
   const proposals: Proposal[] = [];
   if (vectors.size < 6) return proposals;
@@ -99,12 +101,7 @@ export async function computeProposals(): Promise<Proposal[]> {
   }
 
   // 3. Parent proposals from co-occurrence subsumption (day 3).
-  const noteIdsByTag = new Map<ID, Set<ID>>();
-  for (const row of noteTags) {
-    const set = noteIdsByTag.get(row.tagId) ?? new Set<ID>();
-    set.add(row.noteId);
-    noteIdsByTag.set(row.tagId, set);
-  }
+  const noteIdsByTag = groupSet(noteTags, (row) => row.tagId, (row) => row.noteId);
   for (const child of tags) {
     if (child.parentId || (tagCounts.get(child.id) ?? 0) < CFG.hierarchy.minNotes) continue;
     const childNotes = noteIdsByTag.get(child.id)!;
@@ -148,20 +145,26 @@ export async function acceptProposal(
     for (const noteId of edits?.noteIds ?? proposal.noteIds) {
       await putNoteTag({ noteId, tagId: tag.id, createdAt: Date.now(), source: 'accepted' });
     }
+    invalidateTagStats();
     return;
   }
   if (proposal.kind === 'merge') {
     const keep = await getTag(proposal.keepTagId);
     const drop = await getTag(proposal.dropTagId);
     if (!keep || !drop) return;
-    for (const noteId of await getNoteIdsForTag(drop.id)) {
-      const exists = (await getNoteIdsForTag(keep.id)).includes(noteId);
-      if (!exists) {
+    const [dropNoteIds, keepNoteIds] = await Promise.all([
+      getNoteIdsForTag(drop.id),
+      getNoteIdsForTag(keep.id),
+    ]);
+    const existing = new Set(keepNoteIds);
+    for (const noteId of dropNoteIds) {
+      if (!existing.has(noteId)) {
         await putNoteTag({ noteId, tagId: keep.id, createdAt: Date.now(), source: 'accepted' });
       }
       await deleteNoteTag(noteId, drop.id);
     }
     await deleteTag(drop.id);
+    invalidateTagStats();
     return;
   }
   const tags = await getAllTags();
@@ -169,4 +172,5 @@ export async function acceptProposal(
   const child = await getTag(proposal.childTagId);
   if (!child) return;
   await putTag({ ...child, parentId: proposal.parentTagId });
+  invalidateTagStats();
 }

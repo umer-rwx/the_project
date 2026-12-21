@@ -19,19 +19,28 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Window around the first matched word, with <mark> highlights. */
+/** Window around the first matched word, with single-pass <mark> highlights. */
 export function keywordSnippet(text: string, terms: string[], width = 200): string {
   const source = text.trim() || '';
+  const uniqueTerms = [...new Set(terms.map((t) => t.toLowerCase()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length);
+  const lower = source.toLowerCase();
   let first = -1;
-  for (const term of terms) {
-    const at = source.toLowerCase().indexOf(term.toLowerCase());
+  for (const term of uniqueTerms) {
+    const at = lower.indexOf(term);
     if (at >= 0 && (first === -1 || at < first)) first = at;
   }
   const start = first < 0 ? 0 : Math.max(0, first - 80);
-  let out = escapeHtml(source.slice(start, start + width));
-  for (const term of new Set(terms.map((t) => t.toLowerCase()).filter(Boolean))) {
-    out = out.replace(new RegExp(`(${escapeRegExp(term)})`, 'gi'), '<mark>$1</mark>');
-  }
+  const window = source.slice(start, start + width);
+  const escaped = escapeHtml(window);
+  // Highlight in a single alternation pass so terms like "mark" cannot match
+  // inside <mark> tags inserted by an earlier term.
+  const out = uniqueTerms.length
+    ? escaped.replace(
+        new RegExp(`(${uniqueTerms.map((term) => escapeRegExp(escapeHtml(term))).join('|')})`, 'gi'),
+        '<mark>$1</mark>',
+      )
+    : escaped;
   return `${start > 0 ? '…' : ''}${out}${start + width < source.length ? '…' : ''}`;
 }
 

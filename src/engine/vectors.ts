@@ -83,11 +83,13 @@ export class VectorIndex {
     const rows: number[] = [];
     for (const chunk of chunks) {
       const row = this.count++;
-      const vector = chunk.embedding.length === this.dim
-        ? chunk.embedding
-        : normalise(new Float32Array(chunk.embedding.slice(0, this.dim)));
+      // Copy into a dim-sized buffer so shorter inputs are zero-padded rather
+      // than leaving stale values from a previously removed row, and callers'
+      // arrays are never mutated in place.
+      const vector = new Float32Array(this.dim);
+      vector.set(chunk.embedding.subarray(0, this.dim));
       normalise(vector);
-      this.data.set(vector.subarray(0, this.dim), row * this.dim);
+      this.data.set(vector, row * this.dim);
       this.chunkIds[row] = chunk.id;
       this.noteIds[row] = noteId;
       rows.push(row);

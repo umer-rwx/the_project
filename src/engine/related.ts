@@ -2,6 +2,7 @@ import { CFG } from '../config';
 import { getAllLinks, getAllNoteTags } from '../db/repositories';
 import type { ID } from '../types';
 import type { Related } from './api';
+import { groupList } from './collections';
 import { cosine, vectorIndex } from './vectors';
 
 /** Five nearest neighbours with shared tags and link status (README 5.11). */
@@ -9,12 +10,7 @@ export async function relatedNotes(noteId: ID, k = 5): Promise<Related[]> {
   const embedding = vectorIndex.getNoteVector(noteId);
   if (!embedding) return [];
   const [noteTags, links] = await Promise.all([getAllNoteTags(), getAllLinks()]);
-  const tagsByNote = new Map<ID, ID[]>();
-  for (const row of noteTags) {
-    const list = tagsByNote.get(row.noteId) ?? [];
-    list.push(row.tagId);
-    tagsByNote.set(row.noteId, list);
-  }
+  const tagsByNote = groupList(noteTags, (row) => row.noteId, (row) => row.tagId);
   const current = new Set(tagsByNote.get(noteId) ?? []);
   const linked = new Set<ID>();
   for (const link of links) {

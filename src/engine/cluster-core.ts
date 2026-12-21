@@ -20,8 +20,9 @@ interface Node {
 }
 
 function pairKey(a: Node, b: Node): string {
-  const first = [...a.ids].sort()[0];
-  const second = [...b.ids].sort()[0];
+  // Node.ids is kept sorted on creation, so index 0 is always the smallest id.
+  const first = a.ids[0];
+  const second = b.ids[0];
   return first < second ? `${first}|${second}` : `${second}|${first}`;
 }
 

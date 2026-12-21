@@ -12,10 +12,20 @@ import {
 import type { ID, Note, Tag } from '../types';
 import { slugify, tokenize } from '../lib/text';
 import type { TagSuggestion } from './api';
+import { groupList, groupSet } from './collections';
 import { embed, engineStatus } from './embed';
 import { cosine, normalise, vectorIndex } from './vectors';
 
 let cachedCentroids: Map<ID, Float32Array> | null = null;
+
+function nearestNeighbours(noteId: ID, embedding: Float32Array): { id: ID; sim: number }[] {
+  return vectorIndex.entries()
+    .filter(([id]) => id !== noteId)
+    .map(([id, vector]) => ({ id, sim: cosine(embedding, vector) }))
+    .filter((entry) => entry.sim >= CFG.tag.nbrMinSim)
+    .sort((a, b) => b.sim - a.sim || a.id.localeCompare(b.id))
+    .slice(0, CFG.tag.k);
+}
 
 /** Rocchio centroid c_t = norm(mean(positives) - beta * mean(rejections)). */
 export async function getCentroids(): Promise<Map<ID, Float32Array>> {
@@ -25,18 +35,8 @@ export async function getCentroids(): Promise<Map<ID, Float32Array>> {
     getAllNoteTags(),
     getAllRejections(),
   ]);
-  const positives = new Map<ID, ID[]>();
-  const negatives = new Map<ID, ID[]>();
-  for (const row of noteTags) {
-    const list = positives.get(row.tagId) ?? [];
-    list.push(row.noteId);
-    positives.set(row.tagId, list);
-  }
-  for (const row of rejections) {
-    const list = negatives.get(row.tagId) ?? [];
-    list.push(row.noteId);
-    negatives.set(row.tagId, list);
-  }
+  const positives = groupList(noteTags, (row) => row.tagId, (row) => row.noteId);
+  const negatives = groupList(rejections, (row) => row.tagId, (row) => row.noteId);
 
   const centroids = new Map<ID, Float32Array>();
   const mean = (ids: ID[]): Float32Array | null => {
@@ -153,20 +153,15 @@ export async function suggestTags(noteId: ID): Promise<TagSuggestion[]> {
   );
 
   // k nearest other notes above the similarity floor.
-  const neighbours = vectorIndex.entries()
-    .filter(([id]) => id !== noteId)
-    .map(([id, vector]) => ({ id, sim: cosine(embedding, vector) }))
-    .filter((entry) => entry.sim >= CFG.tag.nbrMinSim)
-    .sort((a, b) => b.sim - a.sim || a.id.localeCompare(b.id))
-    .slice(0, CFG.tag.k);
+  const neighbours = nearestNeighbours(noteId, embedding);
   const simSum = neighbours.reduce((sum, entry) => sum + entry.sim, 0);
+  const tagIdsByNote = groupList(noteTags, (row) => row.noteId, (row) => row.tagId);
+  const noteIdsByTag = groupSet(noteTags, (row) => row.tagId, (row) => row.noteId);
 
   const tagVotes = new Map<ID, number>();
   for (const neighbour of neighbours) {
-    for (const row of noteTags) {
-      if (row.noteId === neighbour.id) {
-        tagVotes.set(row.tagId, (tagVotes.get(row.tagId) ?? 0) + neighbour.sim);
-      }
+    for (const tagId of tagIdsByNote.get(neighbour.id) ?? []) {
+      tagVotes.set(tagId, (tagVotes.get(tagId) ?? 0) + neighbour.sim);
     }
   }
 
@@ -177,8 +172,9 @@ export async function suggestTags(noteId: ID): Promise<TagSuggestion[]> {
     const vote = simSum > 0 ? (tagVotes.get(tag.id) ?? 0) / simSum : 0;
     const score = CFG.tag.wCentroid * centroid + CFG.tag.wVote * vote;
     if (score < CFG.tag.suggest) continue;
+    const taggedWithThis = noteIdsByTag.get(tag.id);
     const neighbourIds = neighbours
-      .filter((entry) => noteTags.some((row) => row.noteId === entry.id && row.tagId === tag.id))
+      .filter((entry) => taggedWithThis?.has(entry.id))
       .slice(0, 3)
       .map((entry) => entry.id);
     candidates.push({ tag, centroid, vote, neighbours: neighbourIds, score });
@@ -223,13 +219,7 @@ async function newTagSuggestion(note: Note, tags: Tag[]): Promise<TagSuggestion[
 export async function neighbourTagChanged(noteId: ID): Promise<ID[]> {
   const embedding = vectorIndex.getNoteVector(noteId);
   if (!embedding) return [];
-  return vectorIndex.entries()
-    .filter(([id]) => id !== noteId)
-    .map(([id, vector]) => ({ id, sim: cosine(embedding, vector) }))
-    .filter((entry) => entry.sim >= CFG.tag.nbrMinSim)
-    .sort((a, b) => b.sim - a.sim)
-    .slice(0, CFG.tag.k)
-    .map((entry) => entry.id);
+  return nearestNeighbours(noteId, embedding).map((entry) => entry.id);
 }
 
 export async function tagsForNote(noteId: ID): Promise<ID[]> {
