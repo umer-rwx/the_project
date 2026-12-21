@@ -44,6 +44,19 @@ export class NotesDB extends Dexie {
       events: '++id, type, ts',
       settings: 'key',
     });
+    // Add standalone noteId and tagId indexes so deleteNote/deleteTag/getRejections
+    // can safely query rejections by either key in IndexedDB.
+    this.version(2).stores({
+      notes: 'id, updatedAt',
+      chunks: 'id, noteId, [noteId+idx], hash',
+      tags: 'id, &name, parentId',
+      noteTags: '[noteId+tagId], noteId, tagId',
+      noteLinks: '[fromId+toId], fromId, toId',
+      rejections: '[noteId+tagId], noteId, tagId',
+      dismissals: 'key',
+      events: '++id, type, ts',
+      settings: 'key',
+    });
   }
 }
 

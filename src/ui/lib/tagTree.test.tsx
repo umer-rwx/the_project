@@ -65,8 +65,8 @@ it('explains merge direction, duplicate memberships and shared dismissal keys', 
   expect(html).toContain('Merge #a into #b')
   expect(html).toContain('1 directly tagged note.')
   expect(html).toContain('Dismissing hides both')
-  expect(html).toContain('Review merge')
-  expect(html).toContain('cannot safely remove')
+  expect(html).toContain('Accept merge')
+  expect(html).not.toContain('cannot safely remove')
 })
 
 it('counts new tags and both reviews even when the tag pair shares an engine key', async () => {
@@ -122,18 +122,18 @@ it.each([parent, merge])('persists $kind dismissal without accepting', async ite
   expect(acceptProposal).not.toHaveBeenCalled()
 })
 
-it('prevents partial writes while tag deletion is broken, but still allows dismissal', async () => {
+it('allows merge submission and still supports dismissal', async () => {
   vi.useFakeTimers()
   vi.mocked(computeProposals).mockResolvedValue([merge])
+  vi.mocked(getAllTags).mockResolvedValueOnce(tags).mockResolvedValue([tag('b')])
+  vi.mocked(getNoteIdsForTag).mockResolvedValueOnce(['1']).mockResolvedValueOnce(['2'])
+    .mockResolvedValueOnce([]).mockResolvedValueOnce(['2', '1'])
   const inbox = createProposalInbox()
   inbox.updateTags(tree)
   inbox.workspace(true)
   await vi.advanceTimersByTimeAsync(5000)
   await inbox.submit(merge, 'accept')
-  expect(inbox.read().error).toMatch(/cannot safely remove/)
-  expect(acceptProposal).not.toHaveBeenCalled()
-  vi.mocked(isDismissed).mockResolvedValueOnce(false).mockResolvedValue(true)
-  await inbox.submit(merge)
-  expect(dismissProposal).toHaveBeenCalledWith(merge.key)
+  expect(acceptProposal).toHaveBeenCalledWith(merge)
+  expect(logEvent).toHaveBeenCalledWith('proposal_accept', { kind: 'merge', key: merge.key })
   inbox.stop()
 })

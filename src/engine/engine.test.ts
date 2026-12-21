@@ -112,3 +112,29 @@ describe('embed client queue guards', () => {
     }
   });
 });
+
+describe('computeClusters worker errors', () => {
+  it('rejects pending jobs on worker failure instead of returning empty clusters', async () => {
+    class FailingWorker {
+      onmessage?: (event: { data: unknown }) => void;
+      onerror?: () => void;
+      onmessageerror?: () => void;
+      terminate = vi.fn();
+      postMessage() {
+        queueMicrotask(() => this.onerror?.());
+      }
+    }
+    vi.resetModules();
+    vi.stubGlobal('Worker', FailingWorker);
+    try {
+      const { computeClusters } = await import('./cluster');
+      const items = Array.from({ length: 201 }, (_, i) => ({
+        id: `n${i}`,
+        vector: new Float32Array(CFG.dim),
+      }));
+      await expect(computeClusters(items)).rejects.toThrow(/Clustering worker failed/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

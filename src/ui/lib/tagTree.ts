@@ -1,10 +1,6 @@
 import type { NoteTag, Tag } from '@/types'
 import type { Proposal } from '@/engine/api'
 
-// Remove this guard only once deleteTag can remove rejections by tagId
-// and a failed merge cannot leave the memberships partially moved.
-export const mergeBlocker: string = 'Merging is unavailable because the database cannot safely remove the old tag.'
-
 export type TagReview = Exclude<Proposal, { kind: 'new-tag' }>
 export type TagNode = {
   tag: Tag

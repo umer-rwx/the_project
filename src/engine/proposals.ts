@@ -1,28 +1,35 @@
 import { CFG } from '../config';
 import {
-  deleteNoteTag,
-  deleteTag,
   getAllDismissals,
   getAllNoteTags,
   getAllNotes,
   getAllTags,
-  getNoteIdsForTag,
-  getTag,
-  putNoteTag,
-  putTag,
+  getTagByName,
+  newId,
 } from '../db/repositories';
+import { db } from '../db/schema';
 import { hashText, slugify } from '../lib/text';
 import type { ID, Tag } from '../types';
 import type { Proposal } from './api';
 import { clusterCoherence, computeClusters } from './cluster';
 import { groupSet } from './collections';
 import { labelClusters } from './ctfidf';
+import { embed, engineStatus } from './embed';
 import { validParent } from './hierarchy';
-import { createTagEngine, getCentroids, invalidateTagStats } from './tagger';
+import { getCentroids, invalidateTagStats } from './tagger';
 import { cosine, vectorIndex } from './vectors';
 
 function key(parts: string[]): string {
   return hashText([...parts].sort().join('|'));
+}
+
+function mergeKey(a: ID, b: ID): string {
+  const [first, second] = a < b ? [a, b] : [b, a];
+  return hashText(`merge|${first}|${second}`);
+}
+
+function parentKey(childId: ID, parentId: ID): string {
+  return hashText(`parent|${childId}|${parentId}`);
 }
 
 export async function computeProposals(): Promise<Proposal[]> {
@@ -86,7 +93,7 @@ export async function computeProposals(): Promise<Proposal[]> {
       const merge = centroidSim >= CFG.tag.mergeSim && bothTagged
         || nameSim >= CFG.tag.mergeSim;
       if (!merge) continue;
-      const proposalKey = key([a.id, b.id]);
+      const proposalKey = mergeKey(a.id, b.id);
       if (dismissedKeys.has(proposalKey)) continue;
       const keep = (tagCounts.get(a.id) ?? 0) >= (tagCounts.get(b.id) ?? 0) ? a : b;
       const drop = keep.id === a.id ? b : a;
@@ -120,7 +127,7 @@ export async function computeProposals(): Promise<Proposal[]> {
       }
     }
     if (!best) continue;
-    const proposalKey = key([child.id, best.tag.id]);
+    const proposalKey = parentKey(child.id, best.tag.id);
     if (dismissedKeys.has(proposalKey)) continue;
     proposals.push({
       kind: 'parent',
@@ -140,37 +147,84 @@ export async function acceptProposal(
 ): Promise<void> {
   if (proposal.kind === 'new-tag') {
     const name = slugify(edits?.name ?? proposal.name);
-    if (!name) return;
-    const tag = await createTagEngine(name);
-    for (const noteId of edits?.noteIds ?? proposal.noteIds) {
-      await putNoteTag({ noteId, tagId: tag.id, createdAt: Date.now(), source: 'accepted' });
-    }
-    invalidateTagStats();
-    return;
-  }
-  if (proposal.kind === 'merge') {
-    const keep = await getTag(proposal.keepTagId);
-    const drop = await getTag(proposal.dropTagId);
-    if (!keep || !drop) return;
-    const [dropNoteIds, keepNoteIds] = await Promise.all([
-      getNoteIdsForTag(drop.id),
-      getNoteIdsForTag(keep.id),
-    ]);
-    const existing = new Set(keepNoteIds);
-    for (const noteId of dropNoteIds) {
-      if (!existing.has(noteId)) {
-        await putNoteTag({ noteId, tagId: keep.id, createdAt: Date.now(), source: 'accepted' });
+    if (!name) throw new Error('Tag name cannot be empty.');
+    const noteIds = edits?.noteIds ?? proposal.noteIds;
+    if (noteIds.length === 0) throw new Error('Select at least one note to tag.');
+
+    // Compute the embedding before opening the IndexedDB transaction so the
+    // transaction never spans an async Web Worker call.
+    const existing = await getTagByName(name);
+    const nameEmbedding = !existing && engineStatus().modelReady
+      ? (await embed([name], 'passage'))[0]
+      : undefined;
+
+    await db.transaction('rw', [db.tags, db.noteTags], async () => {
+      let tag = await db.tags.where('name').equals(name).first();
+      if (!tag) {
+        tag = {
+          id: newId(),
+          name,
+          parentId: null,
+          nameEmbedding,
+          origin: 'user',
+          createdAt: Date.now(),
+        };
+        await db.tags.put(tag);
       }
-      await deleteNoteTag(noteId, drop.id);
-    }
-    await deleteTag(drop.id);
+      const now = Date.now();
+      for (const noteId of noteIds) {
+        await db.noteTags.put({ noteId, tagId: tag.id, createdAt: now, source: 'accepted' });
+      }
+    });
     invalidateTagStats();
     return;
   }
-  const tags = await getAllTags();
-  if (!validParent(proposal.childTagId, proposal.parentTagId, tags)) return;
-  const child = await getTag(proposal.childTagId);
-  if (!child) return;
-  await putTag({ ...child, parentId: proposal.parentTagId });
+
+  if (proposal.kind === 'merge') {
+    if (proposal.keepTagId === proposal.dropTagId) {
+      throw new Error('Cannot merge a tag into itself.');
+    }
+    await db.transaction('rw', [db.tags, db.noteTags, db.rejections], async () => {
+      const [keep, drop, allTags] = await Promise.all([
+        db.tags.get(proposal.keepTagId),
+        db.tags.get(proposal.dropTagId),
+        db.tags.toArray(),
+      ]);
+      if (!keep || !drop) {
+        throw new Error('One or both tags no longer exist.');
+      }
+      if (allTags.some((tag) => tag.parentId === drop.id)) {
+        throw new Error('Cannot merge away a parent tag because its children would lose their parent.');
+      }
+      const [dropRows, keepRows] = await Promise.all([
+        db.noteTags.where('tagId').equals(drop.id).toArray(),
+        db.noteTags.where('tagId').equals(keep.id).toArray(),
+      ]);
+      const existing = new Set(keepRows.map((row) => row.noteId));
+      const now = Date.now();
+      for (const row of dropRows) {
+        if (!existing.has(row.noteId)) {
+          await db.noteTags.put({ noteId: row.noteId, tagId: keep.id, createdAt: now, source: 'accepted' });
+        }
+      }
+      await db.noteTags.where('tagId').equals(drop.id).delete();
+      await db.rejections.where('tagId').equals(drop.id).delete();
+      await db.tags.delete(drop.id);
+    });
+    invalidateTagStats();
+    return;
+  }
+
+  await db.transaction('rw', [db.tags], async () => {
+    const tags = await db.tags.toArray();
+    const child = tags.find((tag) => tag.id === proposal.childTagId);
+    if (!child || !tags.some((tag) => tag.id === proposal.parentTagId)) {
+      throw new Error('One or both tags no longer exist.');
+    }
+    if (!validParent(proposal.childTagId, proposal.parentTagId, tags)) {
+      throw new Error('This relationship would create a cycle or exceed three levels.');
+    }
+    await db.tags.put({ ...child, parentId: proposal.parentTagId });
+  });
   invalidateTagStats();
 }

@@ -1,7 +1,7 @@
 import type { Proposal } from '@/engine/api'
 import { acceptProposal, computeProposals, dismissProposal } from '@/engine/api'
 import { getAllTags, getNote, getNoteIdsForTag, getTagByName, isDismissed, logEvent } from '@/db/repositories'
-import { buildTagTree, mergeBlocker, reviewIds, reviewProblem, type TagReview, type TagTreeData } from './tagTree'
+import { buildTagTree, reviewIds, reviewProblem, type TagReview, type TagTreeData } from './tagTree'
 import { slugify } from '@/lib/text'
 
 export type ClusterProposal = Extract<Proposal, { kind: 'new-tag' }>
@@ -165,10 +165,6 @@ export function createProposalInbox() {
 
   async function submit(proposal: Proposal, decision?: Decision) {
     if (!enabled || state.pending || state.phase !== 'ready' || !state.items.includes(proposal)) return
-    if (proposal.kind === 'merge' && decision && mergeBlocker) {
-      publish({ ...state, error: mergeBlocker })
-      return
-    }
     invalidate()
     publish({ ...state, pending: proposal.key, error: undefined })
     try {

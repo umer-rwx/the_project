@@ -1,6 +1,6 @@
 import { AlertDialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
-import { mergeBlocker, reviewIds, reviewProblem, type TagReview, type TagTreeData } from '../lib/tagTree'
+import { reviewIds, reviewProblem, type TagReview, type TagTreeData } from '../lib/tagTree'
 import type { Submit } from '../lib/proposals'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './primitives'
 
@@ -17,7 +17,7 @@ export function TagReviewCard({ item, tree, disabled, sharedKey, submit }: Props
   const source = tree.nodes.get(from)
   const target = tree.nodes.get(to)
   if (!source || !target) return null
-  const issue = reviewProblem(item, tree) || (item.kind === 'merge' ? mergeBlocker : '')
+  const issue = reviewProblem(item, tree)
   const first = '#' + source.tag.name
   const second = '#' + target.tag.name
   const merge = item.kind === 'merge'

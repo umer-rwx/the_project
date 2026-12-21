@@ -35,12 +35,27 @@ async function allowedNoteIds(filterTags: string[]): Promise<Set<ID> | null> {
   if (filterTags.length === 0) return null;
   const [allTags, noteTags] = await Promise.all([getAllTags(), getAllNoteTags()]);
   const byName = new Map(allTags.map((tag) => [tag.name, tag.id]));
-  const ids = filterTags.map((name) => byName.get(name)).filter((id): id is ID => Boolean(id));
-  if (ids.length !== filterTags.length) return new Set();
-  const withDescendants = descendantIds(ids, allTags);
-  const notes = new Set<ID>();
-  for (const row of noteTags) if (withDescendants.has(row.tagId)) notes.add(row.noteId);
-  return notes;
+  const ids = filterTags.map((name) => byName.get(name));
+  if (ids.some((id) => !id)) return new Set();
+
+  // AND semantics across tags; each tag matches notes with itself or any descendant.
+  let allowed: Set<ID> | null = null;
+  for (const tagId of ids as ID[]) {
+    const withDescendants = descendantIds([tagId], allTags);
+    const matches = new Set<ID>();
+    for (const row of noteTags) {
+      if (withDescendants.has(row.tagId)) matches.add(row.noteId);
+    }
+    if (allowed === null) {
+      allowed = matches;
+    } else {
+      for (const noteId of allowed) {
+        if (!matches.has(noteId)) allowed.delete(noteId);
+      }
+    }
+    if (allowed.size === 0) return allowed;
+  }
+  return allowed;
 }
 
 function within(filter: Set<ID> | null, noteId: ID): boolean {

@@ -6,7 +6,17 @@ import { cosine } from './vectors';
 
 let worker: Worker | null = null;
 let nextId = 1;
-const pending = new Map<number, (clusters: NoteCluster[]) => void>();
+const pending = new Map<number, {
+  resolve: (clusters: NoteCluster[]) => void;
+  reject: (error: Error) => void;
+}>();
+
+function failWorker(error: Error) {
+  for (const job of pending.values()) job.reject(error);
+  pending.clear();
+  worker?.terminate();
+  worker = null;
+}
 
 function ensureWorker(): Worker | null {
   if (worker) return worker;
@@ -14,16 +24,13 @@ function ensureWorker(): Worker | null {
   try {
     worker = new Worker(new URL('./cluster.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (event: MessageEvent<ClusterReply>) => {
-      const resolve = pending.get(event.data.id);
-      if (!resolve) return;
+      const job = pending.get(event.data.id);
+      if (!job) return;
       pending.delete(event.data.id);
-      resolve(event.data.clusters);
+      job.resolve(event.data.clusters);
     };
     worker.onerror = worker.onmessageerror = () => {
-      for (const resolve of pending.values()) resolve([]);
-      pending.clear();
-      worker?.terminate();
-      worker = null;
+      failWorker(new Error('Clustering worker failed'));
     };
     return worker;
   } catch {
@@ -40,13 +47,17 @@ export function computeClusters(
   cutDist: number = CFG.cluster.cutDist,
 ): Promise<NoteCluster[]> {
   if (items.length <= 200) return Promise.resolve(averageLinkClusters(items, cutDist));
-  const worker = ensureWorker();
-  if (!worker) return Promise.resolve(averageLinkClusters(items, cutDist));
-  return new Promise((resolve) => {
+  const instance = ensureWorker();
+  if (!instance) return Promise.resolve(averageLinkClusters(items, cutDist));
+  return new Promise((resolve, reject) => {
     const id = nextId++;
-    pending.set(id, resolve);
+    pending.set(id, { resolve, reject });
     const request: ClusterRequest = { id, items, cutDist };
-    worker.postMessage(request);
+    try {
+      instance.postMessage(request);
+    } catch (error) {
+      failWorker(error instanceof Error ? error : new Error(String(error)));
+    }
   });
 }
 
