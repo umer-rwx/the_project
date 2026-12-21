@@ -99,8 +99,8 @@ export async function runSearch(
   const hits = new Map<ID, SearchHit>();
   const ranks = { sem: new Map<ID, number>(), kw: new Map<ID, number>() };
 
-  // Keyword pass: synchronous and immediately available.
-  const kwList = keywordIndex.search(free, CFG.search.pool).filter((hit) => within(filter, hit.noteId));
+  // Filter before pool truncation so valid matches ranked past `pool` are never dropped.
+  const kwList = keywordIndex.search(free, CFG.search.pool, filter);
   kwList.forEach((hit, index) => {
     ranks.kw.set(hit.noteId, index + 1);
     hits.set(hit.noteId, {
@@ -126,9 +126,7 @@ export async function runSearch(
   const tagIds = groupList(noteTagRows, (row) => row.noteId, (row) => row.tagId);
 
   if (free && queryVector && (mode === 'semantic' || mode === 'hybrid')) {
-    const semList = vectorIndex
-      .topK(queryVector, CFG.search.pool, CFG.search.minSim)
-      .filter((hit) => within(filter, hit.noteId));
+    const semList = vectorIndex.topK(queryVector, CFG.search.pool, CFG.search.minSim, filter);
 
     // Load only the winning chunks rather than deserializing the entire chunks table.
     const chunkRows = semList.length

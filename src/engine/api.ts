@@ -133,8 +133,19 @@ async function syncNoteLinks(note: Note, titleMap: Map<string, ID>): Promise<voi
     const targetId = titleMap.get(title);
     if (targetId && targetId !== note.id) linked.add(targetId);
   }
-  await deleteLinks(note.id);
-  await putLinks([...linked].map((toId) => ({ fromId: note.id, toId })));
+  const targetIds = [...linked];
+  // Verify both source and target notes inside the transaction so a note deleted
+  // during rebuildAll() or concurrent indexing never leaves a dangling link.
+  await db.transaction('rw', [db.notes, db.noteLinks], async () => {
+    const source = await db.notes.get(note.id);
+    await deleteLinks(note.id);
+    if (!source || targetIds.length === 0) return;
+    const targets = await db.notes.bulkGet(targetIds);
+    const liveLinks = targets
+      .filter((target): target is Note => Boolean(target))
+      .map((target) => ({ fromId: note.id, toId: target.id }));
+    await putLinks(liveLinks);
+  });
 }
 
 /** Chunk, embed changed chunks, update note vector, keyword index, links. Idempotent. */

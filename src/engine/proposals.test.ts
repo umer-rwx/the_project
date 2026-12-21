@@ -23,6 +23,9 @@ vi.mock('../db/repositories', () => ({
 
 vi.mock('../db/schema', () => ({
   db: {
+    notes: {
+      bulkGet: async (ids: string[]) => ids.map((id) => state.notes.find((note) => note.id === id)),
+    },
     tags: {
       get: async (id: string) => state.tags.find((tag) => tag.id === id),
       toArray: async () => state.tags,
@@ -102,6 +105,37 @@ describe('multi-tag search AND semantics', () => {
     const result = await runSearch('#alpha #beta shared', { mode: 'keyword' }, 1);
     expect(result.hits.map((hit) => hit.noteId)).toEqual(['n3']);
   });
+
+  it('filters before candidate truncation so valid matches ranked past pool=50 are found', async () => {
+    const { runSearch } = await import('./search');
+    const makeNote = (id: string, body: string): Note => ({ id, title: id, body, createdAt: 1, updatedAt: 1 });
+    // 55 higher-scoring untagged notes plus 1 lower-scoring note tagged #target.
+    state.notes = [
+      ...Array.from({ length: 55 }, (_, i) => makeNote(`high-${i}`, 'common common common term')),
+      makeNote('target-56', 'common'),
+    ];
+    for (const note of state.notes) keywordIndex.add(note);
+    state.tags = [{ id: 't-target', name: 'target', parentId: null, origin: 'user', createdAt: 1 }];
+    state.noteTags = [{ noteId: 'target-56', tagId: 't-target', createdAt: 1, source: 'manual' }];
+
+    const result = await runSearch('#target common', { mode: 'keyword' }, 2);
+    expect(result.hits.map((hit) => hit.noteId)).toEqual(['target-56']);
+
+    // Same guarantee for VectorIndex.topK: 55 higher-dot notes before the allowed note.
+    const query = new Float32Array(CFG.dim);
+    query[0] = 1;
+    for (let i = 0; i < 55; i++) {
+      const v = new Float32Array(CFG.dim);
+      v[0] = 0.99;
+      vectorIndex.add(`high-${i}`, [{ id: `c-high-${i}`, embedding: v }]);
+    }
+    const low = new Float32Array(CFG.dim);
+    low[0] = 0.5;
+    low[1] = 0.866;
+    vectorIndex.add('target-56', [{ id: 'c-target-56', embedding: low }]);
+    const hits = vectorIndex.topK(query, 50, 0.1, new Set(['target-56']));
+    expect(hits.map((hit) => hit.noteId)).toEqual(['target-56']);
+  });
 });
 
 describe('proposals key separation and error handling', () => {
@@ -156,5 +190,11 @@ describe('proposals key separation and error handling', () => {
     await expect(
       acceptProposal({ kind: 'parent', key: 'k', childTagId: 'parent', parentTagId: 'child', confidence: 0.9 }),
     ).rejects.toThrow(/cycle/i);
+    state.notes = [{ id: 'n1', title: 'Live', body: '', createdAt: 1, updatedAt: 1 }];
+    await expect(
+      acceptProposal({ kind: 'new-tag', key: 'k', name: 'fresh', noteIds: ['n1', 'deleted'], coherence: 0.9 }),
+    ).rejects.toThrow(/no longer exist/i);
+    expect(state.noteTags).toEqual([]);
+    expect(state.tags.some((tag) => tag.name === 'fresh')).toBe(false);
   });
 });

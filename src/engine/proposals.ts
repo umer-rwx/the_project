@@ -148,7 +148,7 @@ export async function acceptProposal(
   if (proposal.kind === 'new-tag') {
     const name = slugify(edits?.name ?? proposal.name);
     if (!name) throw new Error('Tag name cannot be empty.');
-    const noteIds = edits?.noteIds ?? proposal.noteIds;
+    const noteIds = [...new Set(edits?.noteIds ?? proposal.noteIds)];
     if (noteIds.length === 0) throw new Error('Select at least one note to tag.');
 
     // Compute the embedding before opening the IndexedDB transaction so the
@@ -158,7 +158,11 @@ export async function acceptProposal(
       ? (await embed([name], 'passage'))[0]
       : undefined;
 
-    await db.transaction('rw', [db.tags, db.noteTags], async () => {
+    await db.transaction('rw', [db.notes, db.tags, db.noteTags], async () => {
+      const notes = await db.notes.bulkGet(noteIds);
+      if (notes.some((note) => !note)) {
+        throw new Error('One or more selected notes no longer exist.');
+      }
       let tag = await db.tags.where('name').equals(name).first();
       if (!tag) {
         tag = {

@@ -81,7 +81,7 @@ export class KeywordIndex {
     return this.docs.get(noteId);
   }
 
-  search(query: string, limit = 20): KeywordHit[] {
+  search(query: string, limit = 20, allowed?: Set<ID> | null): KeywordHit[] {
     const clean = query.trim();
     if (!clean) return [];
     const results: MiniSearchResult[] = this.mini.search(clean, {
@@ -89,6 +89,7 @@ export class KeywordIndex {
       prefix: true,
       fuzzy: 0.2,
       combineWith: 'OR',
+      filter: allowed ? (result) => allowed.has(String(result.id)) : undefined,
     });
     return results.slice(0, limit).map((result) => {
       const doc = this.docs.get(String(result.id)) ?? result;

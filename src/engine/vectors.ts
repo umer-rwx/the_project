@@ -133,14 +133,15 @@ export class VectorIndex {
   }
 
   /** Best chunk per note, above `minSim`, sorted by similarity. */
-  topK(query: Float32Array, k: number, minSim = 0): VectorHit[] {
+  topK(query: Float32Array, k: number, minSim = 0, allowed?: Set<ID> | null): VectorHit[] {
     const best = new Map<ID, VectorHit>();
     for (let row = 0; row < this.count; row++) {
+      const noteId = this.noteIds[row];
+      if (allowed && !allowed.has(noteId)) continue;
       const offset = row * this.dim;
       let dot = 0;
       for (let i = 0; i < this.dim; i++) dot += query[i] * this.data[offset + i];
       if (dot < minSim) continue;
-      const noteId = this.noteIds[row];
       const current = best.get(noteId);
       if (!current || dot > current.sim) {
         best.set(noteId, { noteId, chunkId: this.chunkIds[row], sim: dot });
