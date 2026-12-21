@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node scripts/test.mjs",
+    "seed:build": "node scripts/seed-build.mjs",
+    "seed:validate": "node scripts/seed-validate.mjs",
+    "report": "node scripts/report.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

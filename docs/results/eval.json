@@ -1,0 +1,498 @@
+{
+  "createdAt": "2026-12-21T10:08:17.387Z",
+  "config": {
+    "model": "Xenova/all-MiniLM-L6-v2",
+    "dim": 384,
+    "chunk": {
+      "minChars": 120,
+      "maxChars": 900,
+      "splitTo": 700,
+      "maxPerNote": 40
+    },
+    "search": {
+      "minSim": 0.12,
+      "rrfK": 60,
+      "pool": 50,
+      "limit": 20,
+      "tagLambda": 0.5,
+      "tagFloor": 0.3,
+      "tagQuerySim": 0.4
+    },
+    "tag": {
+      "k": 8,
+      "nbrMinSim": 0.35,
+      "wCentroid": 0.5,
+      "wVote": 0.5,
+      "suggest": 0.45,
+      "auto": 0.65,
+      "rocchioNeg": 0.3,
+      "minTaggedNotes": 5,
+      "nameMatch": 0.75,
+      "mergeSim": 0.85
+    },
+    "cluster": {
+      "cutDist": 0.55,
+      "minSize": 3,
+      "minCoherence": 0.45,
+      "coverTag": 0.6
+    },
+    "hierarchy": {
+      "minNotes": 3,
+      "pChild": 0.8,
+      "pParent": 0.8
+    },
+    "graph": {
+      "semFloor": 0.3,
+      "semSpan": 0.5,
+      "wSem": 0.6,
+      "wTag": 0.25,
+      "wLink": 0.15,
+      "minW": 0.25,
+      "maxEdgesPerNode": 6
+    }
+  },
+  "scopes": [
+    {
+      "key": "heldout",
+      "label": "Held-out (humanities-student)",
+      "notes": 40,
+      "queries": 56,
+      "retrieval": [
+        {
+          "system": "S1",
+          "name": "Keyword",
+          "mrr": 0.2283814102564102,
+          "hit1": 0.1,
+          "hit5": 0.4,
+          "chars": 32.9,
+          "p1": 0.625,
+          "p3": 0.4583333333333333,
+          "p5": 0.3625
+        },
+        {
+          "system": "S2",
+          "name": "Semantic",
+          "mrr": 0.7333441558441558,
+          "hit1": 0.6,
+          "hit5": 0.925,
+          "chars": 19.75,
+          "p1": 0.9375,
+          "p3": 0.8124999999999999,
+          "p5": 0.6499999999999998
+        },
+        {
+          "system": "S3",
+          "name": "Hybrid",
+          "mrr": 0.49479104229104226,
+          "hit1": 0.325,
+          "hit5": 0.65,
+          "chars": 20.95,
+          "p1": 0.75,
+          "p3": 0.75,
+          "p5": 0.5375
+        },
+        {
+          "system": "S4",
+          "name": "Hybrid + tags",
+          "mrr": 0.4940569153069152,
+          "hit1": 0.325,
+          "hit5": 0.65,
+          "chars": 20.95,
+          "p1": 0.875,
+          "p3": 0.7083333333333333,
+          "p5": 0.5499999999999999
+        }
+      ],
+      "tagging": {
+        "notes": 32,
+        "suggestions": 25,
+        "confident": 10,
+        "p3": 0.6,
+        "r3": 0.4375,
+        "coverage": 0.625,
+        "confidentPrecision": 0.6
+      },
+      "clustering": {
+        "clusters": 29,
+        "ari": 0.2537985368598762,
+        "purity": 0.975,
+        "proposals": 0,
+        "goodProposals": 0,
+        "proposalPrecision": null
+      }
+    },
+    {
+      "key": "calibration",
+      "label": "Calibration personas",
+      "notes": 80,
+      "queries": 112,
+      "retrieval": [
+        {
+          "system": "S1",
+          "name": "Keyword",
+          "mrr": 0.1959854779615809,
+          "hit1": 0.125,
+          "hit5": 0.25,
+          "chars": 32.9375,
+          "p1": 0.375,
+          "p3": 0.26041666666666663,
+          "p5": 0.20000000000000004
+        },
+        {
+          "system": "S2",
+          "name": "Semantic",
+          "mrr": 0.789106830669331,
+          "hit1": 0.7125,
+          "hit5": 0.8875,
+          "chars": 17.975,
+          "p1": 0.71875,
+          "p3": 0.6458333333333334,
+          "p5": 0.5187499999999999
+        },
+        {
+          "system": "S3",
+          "name": "Hybrid",
+          "mrr": 0.4489608417897893,
+          "hit1": 0.325,
+          "hit5": 0.65,
+          "chars": 22.3125,
+          "p1": 0.625,
+          "p3": 0.5104166666666666,
+          "p5": 0.44375
+        },
+        {
+          "system": "S4",
+          "name": "Hybrid + tags",
+          "mrr": 0.4442588648451654,
+          "hit1": 0.3125,
+          "hit5": 0.65,
+          "chars": 22.1875,
+          "p1": 0.65625,
+          "p3": 0.5104166666666666,
+          "p5": 0.4375
+        }
+      ],
+      "tagging": {
+        "notes": 62,
+        "suggestions": 39,
+        "confident": 15,
+        "p3": 0.5384615384615384,
+        "r3": 0.23387096774193547,
+        "coverage": 0.45161290322580644,
+        "confidentPrecision": 0.3333333333333333
+      },
+      "clustering": {
+        "clusters": 63,
+        "ari": 0.1544852837628503,
+        "purity": 0.925,
+        "proposals": 0,
+        "goodProposals": 0,
+        "proposalPrecision": null
+      }
+    },
+    {
+      "key": "all",
+      "label": "All notes",
+      "notes": 120,
+      "queries": 168,
+      "retrieval": [
+        {
+          "system": "S1",
+          "name": "Keyword",
+          "mrr": 0.15776029440116132,
+          "hit1": 0.08333333333333333,
+          "hit5": 0.25,
+          "chars": 34.575,
+          "p1": 0.3958333333333333,
+          "p3": 0.2916666666666666,
+          "p5": 0.21666666666666665
+        },
+        {
+          "system": "S2",
+          "name": "Semantic",
+          "mrr": 0.7458078148703148,
+          "hit1": 0.6583333333333333,
+          "hit5": 0.8333333333333334,
+          "chars": 20.733333333333334,
+          "p1": 0.7708333333333334,
+          "p3": 0.6527777777777778,
+          "p5": 0.5208333333333335
+        },
+        {
+          "system": "S3",
+          "name": "Hybrid",
+          "mrr": 0.3902034496935814,
+          "hit1": 0.26666666666666666,
+          "hit5": 0.55,
+          "chars": 26.708333333333332,
+          "p1": 0.6041666666666666,
+          "p3": 0.5208333333333334,
+          "p5": 0.41250000000000003
+        },
+        {
+          "system": "S4",
+          "name": "Hybrid + tags",
+          "mrr": 0.39147299033812205,
+          "hit1": 0.26666666666666666,
+          "hit5": 0.55,
+          "chars": 26.583333333333332,
+          "p1": 0.625,
+          "p3": 0.5138888888888888,
+          "p5": 0.41250000000000003
+        }
+      ],
+      "tagging": {
+        "notes": 94,
+        "suggestions": 54,
+        "confident": 16,
+        "p3": 0.6296296296296297,
+        "r3": 0.28191489361702127,
+        "coverage": 0.43617021276595747,
+        "confidentPrecision": 0.375
+      },
+      "clustering": {
+        "clusters": 91,
+        "ari": 0.19313448265377484,
+        "purity": 0.9333333333333333,
+        "proposals": 1,
+        "goodProposals": 0,
+        "proposalPrecision": 0
+      }
+    }
+  ],
+  "calibration": {
+    "thresholds": {
+      "suggest": 0.6,
+      "auto": 0.8,
+      "cutDist": 0.65
+    },
+    "sweeps": {
+      "suggest": {
+        "chosen": 0.6,
+        "points": [
+          {
+            "threshold": 0.35,
+            "value": 0.45454545454545453
+          },
+          {
+            "threshold": 0.375,
+            "value": 0.4852941176470588
+          },
+          {
+            "threshold": 0.39999999999999997,
+            "value": 0.5490196078431373
+          },
+          {
+            "threshold": 0.425,
+            "value": 0.5434782608695652
+          },
+          {
+            "threshold": 0.44999999999999996,
+            "value": 0.5384615384615384
+          },
+          {
+            "threshold": 0.475,
+            "value": 0.5483870967741935
+          },
+          {
+            "threshold": 0.5,
+            "value": 0.5714285714285714
+          },
+          {
+            "threshold": 0.5249999999999999,
+            "value": 0.5384615384615384
+          },
+          {
+            "threshold": 0.55,
+            "value": 0.5
+          },
+          {
+            "threshold": 0.575,
+            "value": 0.5238095238095238
+          },
+          {
+            "threshold": 0.6,
+            "value": 0.47368421052631576
+          }
+        ]
+      },
+      "auto": {
+        "chosen": 0.8,
+        "points": [
+          {
+            "threshold": 0.55,
+            "value": 0.5
+          },
+          {
+            "threshold": 0.5750000000000001,
+            "value": 0.5238095238095238
+          },
+          {
+            "threshold": 0.6000000000000001,
+            "value": 0.47368421052631576
+          },
+          {
+            "threshold": 0.625,
+            "value": 0.375
+          },
+          {
+            "threshold": 0.65,
+            "value": 0.3333333333333333
+          },
+          {
+            "threshold": 0.675,
+            "value": 0.2
+          },
+          {
+            "threshold": 0.7000000000000001,
+            "value": 0.25
+          },
+          {
+            "threshold": 0.7250000000000001,
+            "value": 0.4
+          },
+          {
+            "threshold": 0.75,
+            "value": 0.5
+          },
+          {
+            "threshold": 0.775,
+            "value": 0.5
+          },
+          {
+            "threshold": 0.8,
+            "value": 0
+          }
+        ]
+      },
+      "cutDist": {
+        "chosen": 0.65,
+        "points": [
+          {
+            "threshold": 0.45,
+            "value": 0.04642525533890436
+          },
+          {
+            "threshold": 0.47000000000000003,
+            "value": 0.05496668685645063
+          },
+          {
+            "threshold": 0.49,
+            "value": 0.07685393258426966
+          },
+          {
+            "threshold": 0.51,
+            "value": 0.13851375749259767
+          },
+          {
+            "threshold": 0.53,
+            "value": 0.13470839260312945
+          },
+          {
+            "threshold": 0.55,
+            "value": 0.1544852837628503
+          },
+          {
+            "threshold": 0.5700000000000001,
+            "value": 0.176303317535545
+          },
+          {
+            "threshold": 0.5900000000000001,
+            "value": 0.21864151437741536
+          },
+          {
+            "threshold": 0.61,
+            "value": 0.22753828177848842
+          },
+          {
+            "threshold": 0.63,
+            "value": 0.22459306224471134
+          },
+          {
+            "threshold": 0.65,
+            "value": 0.2543031649083842
+          }
+        ]
+      }
+    }
+  },
+  "latency": [
+    {
+      "name": "Search, corpus (297 chunks)",
+      "target": 150,
+      "median": 29.299999998882413,
+      "p95": 47.30000000074506,
+      "runs": 30
+    },
+    {
+      "name": "Search, replica (5049 chunks)",
+      "target": 150,
+      "median": 62.90000000037253,
+      "p95": 95.80000000074506,
+      "runs": 30
+    },
+    {
+      "name": "Tag suggestions, replica (5049 chunks)",
+      "target": 100,
+      "median": 23.40000000037253,
+      "p95": 27.59999999962747,
+      "runs": 30
+    },
+    {
+      "name": "Search, this workspace (120 notes, with database reads)",
+      "target": 150,
+      "median": 44.59999999962747,
+      "p95": 52.100000001490116,
+      "runs": 30
+    }
+  ],
+  "live": {
+    "searchesOpened": 0,
+    "medianOpenMs": null,
+    "bands": []
+  },
+  "targets": [
+    {
+      "name": "MRR, S4 over S1",
+      "target": "at least +20%",
+      "value": "+116%",
+      "met": true
+    },
+    {
+      "name": "P@3 topical, S4 over S1",
+      "target": "higher",
+      "value": "0.71 vs 0.46",
+      "met": true
+    },
+    {
+      "name": "P@5 topical, S4 over S1",
+      "target": "higher",
+      "value": "0.55 vs 0.36",
+      "met": true
+    },
+    {
+      "name": "Tag suggestions P@3",
+      "target": "at least 0.60",
+      "value": "0.60",
+      "met": true
+    },
+    {
+      "name": "Confident-band precision",
+      "target": "at least 0.90",
+      "value": "0.60",
+      "met": false
+    },
+    {
+      "name": "Search, 5,000 chunks",
+      "target": "150 ms or less",
+      "value": "63 ms (p95 96)",
+      "met": true
+    },
+    {
+      "name": "Tag suggestions, 5,000 chunks",
+      "target": "100 ms or less",
+      "value": "23 ms (p95 28)",
+      "met": true
+    }
+  ]
+}

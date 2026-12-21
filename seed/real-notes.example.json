@@ -1,0 +1,10 @@
+{
+  "notes": [
+    { "title": "Router password", "body": "It is on the sticker under the box in the hall. The guest network has a different one.", "tags": ["home"] },
+    { "title": "Dentist", "body": "Check-up went fine. Come back in six months and ask about the night guard." }
+  ],
+  "queries": [
+    { "author": "A", "text": "how do I get on the wifi", "title": "Router password" },
+    { "author": "B", "text": "when is my next teeth appointment", "title": "Dentist" }
+  ]
+}

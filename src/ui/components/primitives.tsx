@@ -180,7 +180,7 @@ export function Sheet({ open, onOpenChange, title, description, trigger, childre
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Close settings"
+              aria-label="Close"
               className="absolute right-3 top-3"
             >
               <X />

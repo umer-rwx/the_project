@@ -3,6 +3,7 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
+import { offline } from './scripts/offline-plugin.ts'
 
 /**
  * Prevent Vite's SPA fallback from returning index.html (200 text/html) for
@@ -55,7 +56,7 @@ export default defineConfig({
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
   },
-  plugins: [react(), tailwindcss(), strictLocalModels()],
+  plugins: [react(), tailwindcss(), strictLocalModels(), offline()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

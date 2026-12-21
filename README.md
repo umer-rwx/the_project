@@ -1,3 +1,51 @@
+# Semantic notes
+
+A notes app that finds a half-remembered note by meaning. It runs entirely in the browser: no server, no account, and notes never leave the device. This part covers using the repository; the [build specification](#semantic-note-retrieval-system-build-specification) follows.
+
+## Getting started
+
+Needs Node 22.12 or newer and Chrome, Edge or Firefox. The embedding model is already in `public/models/`, so nothing else is downloaded.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address it prints and choose **Load sample workspace**. Indexing the 120 sample notes takes about half a minute.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm test` | All tests. Add a path to run one file: `npm test src/eval/core.test.ts` |
+| `npm run lint` | ESLint |
+| `npm run build` | Type check, then the static site in `dist/` |
+| `npm run preview` | Serves `dist/`; use it to check offline mode |
+| `npm run seed:build` | Rebuilds `public/seed/*.json` from `seed/raw/*.md` |
+| `npm run seed:validate` | Checks the corpus and queries against section 9.1 |
+| `npm run report` | Rebuilds the tables and figures of the evaluation report |
+
+**Configuration.** Every threshold and the model name are in [src/config.ts](src/config.ts). Nothing else holds a tuning constant.
+
+**Sample data.** Edit the files in `seed/raw/`, then run `seed:build` and `seed:validate`. Do not edit the JSON by hand.
+
+### Evaluation
+
+1. Open `/eval` and press **Run**. It takes about a minute and only reads your notes.
+2. Press **JSON** and save the file as `docs/results/eval.json`.
+3. Run `npm run report`. It updates [docs/evaluation.md](docs/evaluation.md) and its figures.
+
+After changing a threshold, repeat all three steps, then check that the text around the tables still holds.
+
+**Real notes (section 9.5).** Copy [seed/real-notes.example.json](seed/real-notes.example.json) to `real-notes.json`, put in at least 60 of the team's notes and 15 vague queries per person, and load it with **Real notes** on `/eval`. Each query's `title` must match one note title exactly. Git ignores `real-notes*.json`, because these are private notes.
+
+### Deploy and offline use
+
+`dist/` is a static site for the root of a domain. [netlify.toml](netlify.toml) and [vercel.json](vercel.json) hold the settings, so importing the repository on either host is enough. On another host, serve `index.html` for unknown paths.
+
+After the first visit the whole app works with the network off, including the model. That visit stores about 50 MB. A new version downloads in the background and takes over after every tab of the app is closed; the app may need reopening twice. Offline mode is not active under `npm run dev`.
+
+If offline mode does not start, check the free disk space: with little left, the browser refuses to store the large model files.
+
 # Semantic note retrieval system: build specification
 
 Dec 19, 2026 · @Muhammad Umer Tariq

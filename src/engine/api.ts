@@ -325,3 +325,6 @@ export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; clusters: { id:
 export function buildGraph(view: 'combined' | 'semantic' | 'tags' | 'links'): Promise<Graph> {
   return buildGraphEngine(view);
 }
+
+/** Remembers where the map drew each note. */
+export { saveGraphPositions } from './graph';

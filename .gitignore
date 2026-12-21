@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# The team's own notes for the real-notes check stay out of the repository
+real-notes*.json
+!real-notes.example.json
