@@ -4,6 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      html { background: #f7f6f2; font-size: var(--text-scale, 100%); }
+      html.dark { background: #282c29; color-scheme: dark; }
+    </style>
+    <script>
+      // Only the empty canvas and text scale are visible before React mounts.
+      (() => {
+        let a
+        try {
+          const saved = JSON.parse(localStorage.getItem('semantic-notes-ui'))
+          if (saved?.version === 0 || saved?.version === undefined) a = saved?.state?.appearance
+        } catch { /* Storage may be disabled. */ }
+        const root = document.documentElement
+        const dark = a?.theme === 'Dark' || (a?.theme !== 'Light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        root.classList.toggle('dark', dark)
+        if ([87.5, 100, 112.5, 125, 150].includes(a?.scale)) root.style.setProperty('--text-scale', a.scale + '%')
+      })()
+    </script>
     <title>Semantic Notes</title>
   </head>
   <body>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-2d'
 import { relatedNotes, saveGraphPositions, type Graph, type GraphEdge, type GraphNode } from '@/engine/api'
-import type { MapTheme } from '../lib/mapTheme'
+import { clusterBoundary } from '../lib/clusterBoundary'
+import { useReducedMotion, type MapTheme } from '../lib/mapTheme'
 
 type Node = NodeObject<GraphNode>
 type Link = LinkObject<GraphNode, Omit<GraphEdge, 'a' | 'b'>>
@@ -73,7 +74,8 @@ async function layOut(graph: Graph, previous: Node[], fresh: boolean): Promise<L
   return { nodes, links, moving: true }
 }
 
-export function NoteMap({ graph, colorOf, tagNames, labels, theme, relayout, onOpen }: {
+export function NoteMap({ selected, graph, colorOf, tagNames, labels, theme, relayout, onOpen }: {
+  selected: string | null
   graph: Graph
   colorOf: Map<number, string>
   tagNames: Map<string, string>
@@ -88,16 +90,25 @@ export function NoteMap({ graph, colorOf, tagNames, labels, theme, relayout, onO
   const current = useRef<Node[]>([])
   const lastRelayout = useRef(relayout)
   const fitted = useRef(false)
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const [size, setSize] = useState<{ width: number; height: number; labelSize: number } | null>(null)
   const [layout, setLayout] = useState<Layout | null>(null)
-  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      setSize({ width: entry.contentRect.width, height: entry.contentRect.height })
-    })
-    observer.observe(box.current!)
-    return () => observer.disconnect()
+    const element = box.current!
+    function measure() {
+      const style = getComputedStyle(document.documentElement)
+      const labelSize = parseFloat(style.fontSize) * parseFloat(style.getPropertyValue('--map-label-size'))
+        * Number(style.getPropertyValue('--map-label-scale'))
+      setSize({ width: element.clientWidth, height: element.clientHeight, labelSize })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    window.addEventListener('appearancechange', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('appearancechange', measure)
+    }
   }, [])
 
   useEffect(() => {
@@ -136,47 +147,80 @@ export function NoteMap({ graph, colorOf, tagNames, labels, theme, relayout, onO
     }
   }, [save, reduced])
 
+  const identifiers = useMemo(() => new Map([...colorOf.keys()].map((id, i) => [id, i + 1])), [colorOf])
   const clusterLabels = useMemo(() => {
     const byId = new Map(layout?.nodes.map((node) => [node.id, node]))
     return graph.clusters
-      .filter((cluster) => cluster.noteIds.length >= 3)
-      .map((cluster) => ({ label: cluster.label, nodes: cluster.noteIds.flatMap((id) => byId.get(id) ?? []) }))
-  }, [graph, layout])
+      .filter((cluster) => identifiers.has(cluster.id))
+      .map((cluster) => ({ label: identifiers.get(cluster.id) + '  ' + cluster.label, nodes: cluster.noteIds.flatMap((id) => byId.get(id) ?? []) }))
+  }, [graph, layout, identifiers])
+
+  const drawGroups = useCallback((ctx: CanvasRenderingContext2D, scale: number) => {
+    if (!layout) return
+    for (const { nodes } of clusterLabels) {
+      const ring = clusterBoundary(nodes, layout.nodes, scale)
+      if (!ring) continue
+      const color = colorOf.get(nodes[0].cluster)
+      if (!color) continue
+      ctx.beginPath()
+      ctx.arc(ring.x, ring.y, ring.radius, 0, 2 * Math.PI)
+      ctx.fillStyle = color + '14'
+      ctx.strokeStyle = color + '88'
+      ctx.lineWidth = 1 / scale
+      ctx.fill()
+      ctx.stroke()
+    }
+  }, [clusterLabels, layout, colorOf])
 
   const drawNode = useCallback((node: Node, ctx: CanvasRenderingContext2D, scale: number) => {
     ctx.beginPath()
     ctx.arc(node.x!, node.y!, drawnRadius(node, scale), 0, 2 * Math.PI)
     ctx.fillStyle = colorOf.get(node.cluster) ?? theme.other
     ctx.fill()
-    ctx.lineWidth = 2 / scale
-    ctx.strokeStyle = theme.surface
+    ctx.lineWidth = (theme.high ? 2 : 1) / scale
+    ctx.strokeStyle = theme.ink
     ctx.stroke()
+    if (selected === node.id) {
+      ctx.beginPath()
+      ctx.arc(node.x!, node.y!, drawnRadius(node, scale) + 4 / scale, 0, 2 * Math.PI)
+      ctx.lineWidth = 2 / scale
+      ctx.stroke()
+    }
     if (scale < 2) return
-    ctx.font = `${10 / scale}px "Geist Variable", sans-serif`
+    ctx.font = `${size!.labelSize / scale}px "IBM Plex Sans", sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     ctx.fillStyle = theme.ink
     ctx.fillText(node.title.slice(0, 32), node.x!, node.y! + node.radius + 3 / scale)
-  }, [colorOf, theme])
+  }, [colorOf, theme, selected, size])
 
   const drawLabels = useCallback((ctx: CanvasRenderingContext2D, scale: number) => {
     if (!labels) return
-    ctx.font = `600 ${12 / scale}px "Geist Variable", sans-serif`
+    ctx.font = `600 ${size!.labelSize / scale}px "IBM Plex Sans", sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
+    const occupied: { x: number; y: number; half: number }[] = []
     for (const { label, nodes } of clusterLabels) {
       const at = nodes.filter(placed)
       if (!at.length) continue
       const x = at.reduce((sum, node) => sum + node.x!, 0) / at.length
-      const y = at.reduce((sum, node) => sum + node.y!, 0) / at.length
+      const center = at.reduce((sum, node) => sum + node.y!, 0) / at.length
+      const step = (size!.labelSize + 6) / scale
+      const half = (ctx.measureText(label).width / 2 + 3) / scale
+      const y = [0, -1, 1].map(offset => center + offset * step).find(candidate =>
+        occupied.every(other => Math.abs(candidate - other.y) >= step || Math.abs(x - other.x) >= half + other.half) &&
+        !layout?.nodes.some(node => placed(node) && Math.abs(x - node.x!) < half + drawnRadius(node, scale)
+          && Math.abs(candidate - node.y!) < step / 2 + drawnRadius(node, scale)))
+      if (y === undefined) continue
+      occupied.push({ x, y, half })
       ctx.lineWidth = 4 / scale
       ctx.strokeStyle = theme.surface
       ctx.strokeText(label, x, y)
       ctx.fillStyle = theme.ink
       ctx.fillText(label, x, y)
     }
-  }, [clusterLabels, labels, theme])
+  }, [clusterLabels, labels, theme, size, layout])
 
   const explain = useCallback((link: Link) => {
     const [a, b] = [link.source as Node, link.target as Node]
@@ -204,12 +248,13 @@ export function NoteMap({ graph, colorOf, tagNames, labels, theme, relayout, onO
             ctx.arc(node.x!, node.y!, drawnRadius(node, scale) + 2 / scale, 0, 2 * Math.PI)
             ctx.fill()
           }}
-          nodeLabel={(node) => escapeHtml(node.title || 'Untitled')}
+          nodeLabel={(node) => escapeHtml(node.title || 'Untitled') + ' / ' + (identifiers.has(node.cluster) ? 'Cluster ' + identifiers.get(node.cluster) : 'Other')}
           linkLabel={explain}
-          linkWidth={(link) => (link.linked ? 2 : 1)}
+          linkWidth={(link) => (link.linked ? 1.4 : 1)}
           linkLineDash={(link) => (link.linked ? null : [2, 3])}
-          linkColor={(link) => `rgba(${theme.edge},${link.linked ? 0.9 : Math.max(0.15, link.w)})`}
+          linkColor={(link) => `rgba(${theme.edge},${theme.high ? (link.linked ? 1 : 0.72) : link.linked ? 0.68 : Math.max(0.24, link.w * 0.6)})`}
           linkHoverPrecision={6}
+          onRenderFramePre={drawGroups}
           onRenderFramePost={drawLabels}
           onNodeClick={(node) => onOpen(node.id)}
           onNodeDragEnd={save}

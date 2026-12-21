@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export interface MapTheme {
+  high?: boolean
   /** The fixed 8-colour cluster palette, also used in the legend. */
   clusters: string[]
   other: string
@@ -10,22 +11,29 @@ export interface MapTheme {
   edge: string
 }
 
+const clusters = ['#668aaf', '#c47d58', '#6a9b80', '#b79a46', '#bb7389', '#4e999b', '#9582b5', '#a48262']
 const LIGHT: MapTheme = {
-  clusters: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
-  other: '#9a9a9a', ink: '#191919', surface: '#ffffff', edge: '90,90,100',
+  clusters, other: '#92998f', ink: '#272923', surface: '#f7f6f2', edge: '67,78,68',
 }
 const DARK: MapTheme = {
-  clusters: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
-  other: '#7a7a7a', ink: '#efefef', surface: '#191919', edge: '190,190,200',
+  clusters, other: '#848b83', ink: '#f2f0e9', surface: '#282c29', edge: '201,210,198',
 }
 
-const query = window.matchMedia('(prefers-color-scheme: dark)')
-const subscribe = (notify: () => void) => {
-  query.addEventListener('change', notify)
-  return () => query.removeEventListener('change', notify)
+function subscribe(notify: () => void) {
+  window.addEventListener('appearancechange', notify)
+  return () => window.removeEventListener('appearancechange', notify)
 }
 
-/** Canvas cannot read Tailwind classes, so the map takes its colours from here. */
+const root = () => document.documentElement
+export function useReducedMotion() {
+  return useSyncExternalStore(subscribe, () => root().classList.contains('reduce-motion'))
+}
+
 export function useMapTheme(): MapTheme {
-  return useSyncExternalStore(subscribe, () => query.matches) ? DARK : LIGHT
+  const dark = useSyncExternalStore(subscribe, () => root().classList.contains('dark'))
+  const high = useSyncExternalStore(subscribe, () => root().dataset.contrast === 'High')
+  return dark ? (high ? DARK_HIGH : DARK) : (high ? LIGHT_HIGH : LIGHT)
 }
+
+const DARK_HIGH = { ...DARK, ink: '#fffef6', edge: '248,248,236', high: true }
+const LIGHT_HIGH = { ...LIGHT, ink: '#111810', edge: '17,24,16', high: true }

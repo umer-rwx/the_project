@@ -11,7 +11,7 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
     <input
       data-slot="input"
       className={cn(
-        'flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-sm outline-none',
+        'flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none',
         'placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
@@ -26,7 +26,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
     <textarea
       data-slot="textarea"
       className={cn(
-        'flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed shadow-sm outline-none',
+        'flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed outline-none',
         'placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
@@ -43,7 +43,7 @@ type BadgeVariant = 'solid' | 'outline' | 'dashed' | 'muted' | 'accent'
 const badgeVariants: Record<BadgeVariant, string> = {
   solid: 'bg-secondary text-secondary-foreground',
   outline: 'border border-border text-muted-foreground',
-  dashed: 'border border-dashed border-primary/70 text-primary',
+  dashed: 'border border-dashed border-primary text-primary',
   muted: 'bg-muted text-muted-foreground',
   accent: 'bg-primary text-primary-foreground',
 }
@@ -56,7 +56,7 @@ export function Badge({ className, variant = 'solid', ...props }: BadgeProps) {
       data-slot="badge"
       data-variant={variant}
       className={cn(
-        'inline-flex max-w-full wrap-anywhere items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4',
+        'inline-flex max-w-full wrap-anywhere items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium leading-4',
         badgeVariants[variant],
         className,
       )}
@@ -69,7 +69,7 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
   return (
     <kbd
       className={cn(
-        'inline-flex h-5 shrink-0 items-center rounded border bg-muted px-1.5 font-sans text-[10px] font-medium text-muted-foreground',
+        'inline-flex h-5 shrink-0 items-center rounded border bg-muted px-1.5 font-sans text-xs font-medium text-muted-foreground',
         className,
       )}
       {...props}
@@ -83,7 +83,7 @@ export function Card({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
-      className={cn('rounded-xl border bg-card text-card-foreground shadow-sm', className)}
+      className={cn('rounded-xl border bg-card text-card-foreground', className)}
       {...props}
     />
   )
@@ -106,7 +106,7 @@ export function CardContent({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function CardFooter({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex items-center gap-2 p-4 pt-0', className)} {...props} />
+  return <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3', className)} {...props} />
 }
 
 /* ----------------------------------------------------------------- helpers */
@@ -140,10 +140,10 @@ export function PageHeader({
   action?: ReactNode
 }) {
   return (
-    <header className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
       <div className="min-w-0">
-        <h1 className="truncate text-base font-semibold tracking-tight">{title}</h1>
-        {subtitle ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
       {action}
     </header>
@@ -168,10 +168,22 @@ export function Sheet({ open, onOpenChange, title, description, trigger, childre
       {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(380px,94vw)] flex-col gap-4 overflow-y-auto border-l bg-background p-5 shadow-xl">
-          <Dialog.Title className="text-base font-semibold tracking-tight">{title}</Dialog.Title>
+        <Dialog.Content onOpenAutoFocus={event => {
+          const checked = (event.target as HTMLElement).querySelector<HTMLInputElement>('.segments input:checked')
+          if (checked) {
+            event.preventDefault()
+            checked.focus({ preventScroll: true })
+          }
+        }} onCloseAutoFocus={event => {
+          const toggle = document.getElementById('workspace-toggle')
+          if (trigger && toggle?.offsetWidth && !document.getElementById('workspace-menu')?.offsetWidth) {
+            event.preventDefault()
+            toggle.focus()
+          }
+        }} className="fixed inset-y-0 right-0 z-50 flex settings-sheet w-[min(29rem,100vw)] flex-col gap-4 overflow-y-auto border-l bg-background shadow-xl">
+          <Dialog.Title className="shrink-0 pr-12 wrap-anywhere text-xl font-semibold tracking-tight">{title}</Dialog.Title>
           {description ? (
-            <Dialog.Description className="-mt-2 text-xs text-muted-foreground">
+            <Dialog.Description className="-mt-2 shrink-0 text-xs text-muted-foreground">
               {description}
             </Dialog.Description>
           ) : null}

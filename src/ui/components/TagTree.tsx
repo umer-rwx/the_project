@@ -22,16 +22,16 @@ export function TagTree({ tree, selected, filter }: Props) {
     const row = (
       <button type="button" aria-pressed={active} onClick={() => filter(tag.name)}
         aria-label={`Filter by ${label}, ${count}`} title={label + ' · ' + count}
-        className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground">
+        className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1.5 text-left text-[.8125rem] text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground">
         {active && <Check className="size-3 shrink-0" />}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-[10px] tabular-nums">{notes.size}</span>
+        <span className="text-xs tabular-nums">{notes.size}</span>
       </button>
     )
     if (!children.length) return (
       <li key={tag.id} className="pl-6">
         <div className="flex">{row}</div>
-        {invalid && <span className="px-1 text-[10px] text-muted-foreground">Invalid parent path</span>}
+        {invalid && <span className="px-1 text-xs text-muted-foreground">Invalid parent path</span>}
       </li>
     )
     return (
@@ -49,7 +49,7 @@ export function TagTree({ tree, selected, filter }: Props) {
             </Collapsible.Trigger>
             {row}
           </div>
-          <Collapsible.Content className="pl-3">
+          <Collapsible.Content className="ml-3 border-l pl-1">
             <ul aria-label={'Children of ' + label}>{children.map(branch)}</ul>
           </Collapsible.Content>
         </Collapsible.Root>

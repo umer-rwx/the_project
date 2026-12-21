@@ -101,25 +101,25 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
   const percent = statusPercent(engine.progress)
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-      <div className="flex min-w-0 shrink-0 flex-col xl:flex-1 xl:overflow-hidden">
-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto @min-[54rem]:flex-row @min-[54rem]:overflow-hidden">
+      <div className="flex min-w-0 shrink-0 flex-col @min-[54rem]:flex-1 @min-[54rem]:overflow-hidden">
+        <header className="flex shrink-0 flex-wrap items-center gap-2 min-h-16 border-b px-4 py-2">
           <Button variant="ghost" size="icon-sm" asChild>
             <Link to="/" aria-label="Back to all notes">
               <ArrowLeft />
             </Link>
           </Button>
           <span className="text-xs text-muted-foreground">All notes</span>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {!engine.modelReady ? (
               <span
-                className="hidden text-[10px] text-muted-foreground sm:inline"
+                className="hidden text-xs text-muted-foreground sm:inline"
                 title={engine.queued ? `Preparing semantic search: ${Math.round(percent)}%` : 'Retry MiniLM in the sidebar'}
               >
                 keyword only
               </span>
             ) : null}
-            <span aria-live="polite" className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span aria-live="polite" className="flex items-center gap-1.5 text-xs text-muted-foreground">
               {saveState === 'saving' || saveState === 'indexing' ? (
                 <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
               ) : null}
@@ -136,12 +136,12 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
               </AlertDialog.Trigger>
               <AlertDialog.Portal>
                 <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-                <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(400px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl">
+                <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] overflow-y-auto w-[min(400px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-popover p-5 text-popover-foreground shadow-xl">
                   <AlertDialog.Title className="font-semibold">Delete note?</AlertDialog.Title>
                   <AlertDialog.Description className="mt-2 break-words text-sm text-muted-foreground">
                     “{draft.title.trim() || 'Untitled'}” will be permanently deleted. This cannot be undone.
                   </AlertDialog.Description>
-                  <div className="mt-5 flex justify-end gap-2">
+                  <div className="mt-5 flex flex-wrap justify-end gap-2">
                     <AlertDialog.Cancel asChild>
                       <Button variant="outline" size="sm" disabled={deleting}>Cancel</Button>
                     </AlertDialog.Cancel>
@@ -155,15 +155,15 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
           </div>
         </header>
 
-        <div className="min-h-0 xl:flex-1 xl:overflow-y-auto">
-            <div className="mx-auto w-full max-w-3xl px-6 py-6">
+        <div className="min-h-0 @min-[54rem]:flex-1 @min-[54rem]:overflow-y-auto">
+            <div className="document mx-auto w-full">
               <Input
                 ref={titleRef}
                 value={draft.title}
                 onChange={(event) => session.edit({ title: event.target.value })}
                 placeholder="Untitled"
                 aria-label="Note title"
-                className="h-auto border-0 bg-transparent px-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0"
+                className="document-title h-auto border-0 bg-transparent px-0 font-semibold tracking-tight shadow-none focus-visible:ring-0"
               />
 
               <div className="mt-3 flex min-h-7 flex-wrap items-center gap-1.5">
@@ -175,7 +175,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
                       #{row.tag.name}
                       {auto && (
                         <>
-                          <span className="text-[10px] opacity-70">auto</span>
+                          <span className="text-xs font-medium">auto</span>
                           {reasons[row.tagId] && <SuggestionWhy item={reasons[row.tagId]} />}
                           <button type="button" aria-label={`Confirm #${row.tag.name}`}
                             className="rounded-full p-0.5 hover:bg-black/10"
@@ -206,7 +206,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
               <WikilinkEditor ref={bodyRef} body={draft.body} targets={targets}
                 onEdit={body => session.edit({ body })} />
 
-              <p className="mt-3 text-[11px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Changes save automatically. Type <Kbd>[[</Kbd> to link a note.
                 Press <Kbd>Ctrl/⌘ K</Kbd> to search.
               </p>
@@ -214,8 +214,8 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
         </div>
       </div>
 
-      <aside aria-label="Related notes" className="shrink-0 border-t bg-muted/20 p-4 xl:w-56 xl:overflow-y-auto xl:border-t-0 xl:border-l 2xl:w-64">
-        <h2 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <aside aria-label="Related notes" className="shrink-0 border-t bg-(--rail) p-4 @min-[54rem]:w-56 @min-[54rem]:overflow-y-auto @min-[54rem]:border-t-0 @min-[54rem]:border-l">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Related
         </h2>
         {indexed && engine.modelReady && notes ? (

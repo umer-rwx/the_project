@@ -18,7 +18,7 @@ function Explanation({ item }: { item: TagSuggestion }) {
         <ul className="mt-2 list-inside list-disc border-t pt-2 text-muted-foreground">
           {neighbourIds.slice(0, 3).map(id => {
             const note = notes?.find(value => value.id === id)
-            return note ? <li className="break-words" key={id}>{note.title || 'Untitled'}</li> : null
+            return note ? <li className="wrap-anywhere" key={id}>{note.title || 'Untitled'}</li> : null
           })}
         </ul>
       )}
@@ -35,7 +35,7 @@ export function SuggestionWhy({ item }: { item: TagSuggestion }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={6} align="start" aria-label={`Why #${item.name}`}
-          className="z-50 w-64 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md">
+          className="z-50 w-72 max-w-[94vw] max-h-[80dvh] overflow-y-auto rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md">
           <p className="mb-2 break-words font-semibold">#{item.name}</p>
           <Explanation item={item} />
         </Popover.Content>

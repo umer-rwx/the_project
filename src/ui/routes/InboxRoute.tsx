@@ -22,19 +22,19 @@ export function InboxRoute({ inbox }: { inbox: ReturnType<typeof useProposals> }
     : !state.items.length && !state.error ? 'Nothing to review' : ''
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col overflow-y-auto">
       <PageHeader title="Inbox" subtitle="Review new tags, merges and parent relationships." />
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:p-8">
         <div className="mx-auto max-w-2xl space-y-4">
           {state.error && (
-            <Card role="alert" className="flex items-center justify-between gap-2 p-4 text-sm">
+            <Card role="alert" className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
               {state.error}
               <Button size="sm" variant="outline" onClick={retry}>Retry</Button>
             </Card>
           )}
           <div role="status">
             {message && (
-              <Card className="flex flex-col items-center gap-2 p-6 text-center text-sm">
+              <Card className="flex flex-col items-center gap-2 border-0 bg-transparent p-6 text-center text-sm">
                 <InboxIcon className="size-5 text-muted-foreground" />
                 {message}
               </Card>

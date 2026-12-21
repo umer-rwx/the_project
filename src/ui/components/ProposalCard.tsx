@@ -27,22 +27,22 @@ export function ProposalCard({ proposal, titles, names, disabled, submit }: Prop
         if (!disabled && !error) submit(proposal, edits)
       }}>
         <CardHeader>
-          <label className="text-sm font-medium" htmlFor={id}>New tag</label>
+          <label className="text-base font-semibold" htmlFor={id}>New tag</label>
           <Input id={id} value={name} disabled={disabled} aria-describedby={id + '-hint'}
             onChange={event => setName(event.target.value)} />
           <p id={id + '-hint'} aria-live="polite" className={error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
             {error || (slugify(name) !== name ? 'Will create #' + slugify(name) : '')}
           </p>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             Cluster coherence {percent}%
             <span aria-hidden="true"><ProgressBar value={percent} className="w-24" /></span>
           </div>
         </CardHeader>
         <CardContent>
-          <fieldset disabled={disabled} className="space-y-2 text-sm">
+          <fieldset disabled={disabled} className="divide-y text-sm">
             <legend className="text-xs text-muted-foreground">Member notes ({noteIds.length} of {proposal.noteIds.length} selected)</legend>
             {proposal.noteIds.map(noteId => (
-              <label key={noteId} className="flex items-center gap-2 break-words">
+              <label key={noteId} className="flex items-center gap-3 py-2 wrap-anywhere">
                 <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={noteIds.includes(noteId)}
                   onChange={() => setNoteIds(old => toggleMember(old, noteId))} />
                 <span className="min-w-0">{titles.get(noteId) ?? 'Unavailable note'}</span>

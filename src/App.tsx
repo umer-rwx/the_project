@@ -79,7 +79,7 @@ function Shell() {
 
   return (
     // DevFrames also binds Ctrl+K in capture. Opt this app surface out in dev only.
-    <div className={`flex h-svh w-full flex-col overflow-hidden md:flex-row bg-background text-foreground ${import.meta.env.DEV ? 'shortcut-key-input' : ''}`}>
+    <div className={`workspace flex h-svh w-full flex-col overflow-hidden @min-[48rem]:flex-row bg-background text-foreground ${import.meta.env.DEV ? 'shortcut-key-input' : ''}`}>
       <Sidebar tree={inbox.tree} pendingCount={inbox.state.items.length} />
       <main aria-label={pathname.startsWith('/n/') ? 'Note editor' : pathname.slice(1) || 'All notes'} tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden">
         <Routes>

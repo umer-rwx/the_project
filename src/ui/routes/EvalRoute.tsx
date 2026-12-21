@@ -25,7 +25,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-xs tabular-nums">
+      <table className="w-full text-sm tabular-nums [&_td:not(:first-child)]:font-mono [&_td:not(:first-child)]:text-xs">
         <thead>
           <tr className="border-b text-left text-muted-foreground">
             {head.map((label, i) => (
@@ -35,7 +35,7 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
         </thead>
         <tbody>
           {rows.map((cells, r) => (
-            <tr key={r} className="border-b last:border-0">
+            <tr key={r} className="border-b last:border-0 hover:bg-muted">
               {cells.map((cell, i) => <td key={i} className={`px-2 py-1.5 ${i ? 'text-right' : ''}`}>{cell}</td>)}
             </tr>
           ))}
@@ -47,12 +47,12 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
+    <Card className="rounded-none border-x-0 border-b-0 bg-transparent">
+      <CardHeader className="px-0 pb-4">
+        <CardTitle className="text-lg">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="px-0">{children}</CardContent>
     </Card>
   )
 }
@@ -83,7 +83,7 @@ function ScopeResults({ scope }: { scope: ScopeReport }) {
             num(row.p1), num(row.p3), num(row.p5),
           ])}
         />
-        <div className="mt-5 grid gap-6 md:grid-cols-2">
+        <div className="mt-5 grid gap-6 @min-[36rem]:grid-cols-2">
           <MetricBars title="MRR, known-item queries" rows={bars('mrr')} />
           <MetricBars title="P@5, topical queries" rows={bars('p5')} />
         </div>
@@ -130,12 +130,12 @@ function Results({ report }: { report: EvalReport }) {
       </Section>
 
       <Tabs.Root defaultValue={report.scopes[0].key}>
-        <Tabs.List className="mb-3 inline-flex gap-1 rounded-lg bg-muted p-1">
+        <Tabs.List className="mode-tabs">
           {report.scopes.map((scope) => (
             <Tabs.Trigger
               key={scope.key}
               value={scope.key}
-              className="rounded-md px-3 py-1.5 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              className="capitalize"
             >
               {scope.label}
             </Tabs.Trigger>
@@ -147,7 +147,7 @@ function Results({ report }: { report: EvalReport }) {
       </Tabs.Root>
 
       <Section title="Threshold sweeps" description="Calibration personas only. Nothing here changes config.ts.">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 @min-[48rem]:grid-cols-3">
           {sweepRows.map((row) => (
             <SweepChart
               key={row.name} title={`${row.name}: ${row.metric}`}
@@ -244,12 +244,12 @@ export function EvalRoute() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col overflow-y-auto">
       <PageHeader
         title="Evaluation"
         subtitle="Four search systems, tagging and clustering on the seed corpus. Your notes are not changed."
         action={
-          <div className="flex shrink-0 gap-2">
+          <div className="flex flex-wrap gap-2">
             {report ? (
               <>
                 <Button variant="outline" onClick={() => download('eval.csv', 'text/csv', reportCsv(report))}>
@@ -300,7 +300,7 @@ export function EvalRoute() {
         </div>
       ) : null}
       {error ? <p role="alert" className="shrink-0 border-b px-5 py-3 text-sm text-destructive">{error}</p> : null}
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="min-h-0 flex-1 @container overflow-y-auto p-4 sm:p-6">
         {realRows ? <div className="mx-auto mb-4 max-w-4xl"><RealNotes rows={realRows} /></div> : null}
         {report ? <Results report={report} /> : realRows ? null : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">

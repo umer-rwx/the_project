@@ -44,17 +44,17 @@ function ScoreBars({ parts }: { parts: SearchHit['parts'] }) {
   ].filter((entry): entry is { label: string; value: number } => typeof entry.value === 'number')
 
   if (!entries.length) {
-    return <span className="text-[10px] text-muted-foreground">no scores</span>
+    return <span className="text-xs text-muted-foreground">no scores</span>
   }
 
   return (
     <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
       {entries.map((entry) => (
-        <span key={entry.label} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <span key={entry.label} className="flex items-center gap-1 text-xs text-muted-foreground">
           <span className="w-5 tabular-nums">{entry.label}</span>
-          <span className="h-1 w-14 overflow-hidden rounded-full bg-muted">
+          <span className="h-1 w-14 overflow-hidden rounded-md wrap-anywhere bg-muted">
             <span
-              className="block h-full rounded-full bg-primary"
+              className="block h-full rounded-md wrap-anywhere bg-primary"
               style={{ width: `${Math.min(100, Math.max(0, entry.value * 100))}%` }}
             />
           </span>
@@ -205,13 +205,13 @@ export function SearchPalette() {
               : document.querySelector<HTMLElement>('main [aria-label="Note title"]') ?? document.querySelector('main')
             target?.focus()
           }}
-          className="fixed left-1/2 top-[6vh] max-h-[88dvh] z-50 flex w-[min(640px,94vw)] -translate-x-1/2 flex-col overflow-y-auto rounded-xl border bg-popover shadow-2xl outline-none">
+          className="fixed left-1/2 top-[6vh] max-h-[88dvh] z-50 flex w-[min(44rem,94vw)] -translate-x-1/2 flex-col overflow-y-auto rounded-xl border bg-popover shadow-xl outline-none">
           <Dialog.Title className="sr-only">Search notes</Dialog.Title>
           <Dialog.Description className="sr-only">
             Search your notes by keyword or meaning.
           </Dialog.Description>
 
-          <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2.5">
+          <div className="flex shrink-0 items-center gap-2 border-b px-3 py-4">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <input
               ref={inputRef}
@@ -224,7 +224,7 @@ export function SearchPalette() {
               aria-controls="search-hits"
               aria-activedescendant={hits[active] ? `search-hit-${active}` : undefined}
               aria-label="Search query"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
             />
             {searching ? (
               <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
@@ -237,7 +237,7 @@ export function SearchPalette() {
               title="Debug scores"
               className={cn(
                 'flex size-6 shrink-0 items-center justify-center rounded border text-xs text-muted-foreground',
-                debug && 'border-primary bg-primary/10 font-semibold text-primary',
+                debug && 'border-primary bg-accent font-semibold text-primary',
               )}
             >
               ?
@@ -259,26 +259,26 @@ export function SearchPalette() {
                   setMode(value as SearchMode)
                 }
               }}
-              className="flex gap-1 rounded-md bg-muted p-0.5"
+              className="mode-tabs"
             >
               {MODES.map((value) => (
                 <ToggleGroup.Item
                   key={value}
                   value={value}
-                  className="rounded px-2.5 py-1 text-[11px] capitalize text-muted-foreground outline-none hover:bg-background/60 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+                  className="capitalize"
                 >
                   {value}
                 </ToggleGroup.Item>
               ))}
             </ToggleGroup.Root>
             {provisional ? (
-              <span className="text-[10px] text-muted-foreground">keyword preview…</span>
+              <span className="text-xs text-muted-foreground">keyword preview…</span>
             ) : null}
           </div>
 
           {!engine.modelReady ? (
             <div className="shrink-0 border-b bg-muted/40 px-3 py-2">
-              <div className="flex items-center justify-between text-[11px] font-medium">
+              <div className="flex items-center justify-between text-xs font-medium">
                 <span>{engine.queued ? 'Keyword only — preparing semantic search' : 'Keyword only — retry MiniLM in the sidebar'}</span>
                 {engine.queued > 0 && <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>}
               </div>
@@ -291,7 +291,7 @@ export function SearchPalette() {
               {filters.map(name => (
                 <button key={name} type="button" aria-label={`Remove filter #${name}`}
                   onClick={() => applyTagFilter(name)}
-                  className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20">
+                  className="flex items-center gap-1 rounded-md wrap-anywhere bg-accent px-2 py-0.5 text-xs text-primary hover:underline">
                   #{name}<X className="size-3" />
                 </button>
               ))}
@@ -300,7 +300,7 @@ export function SearchPalette() {
 
           {tagHits.length > 0 ? (
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Tags
               </span>
               {tagHits.slice(0, 3).map((hit) => {
@@ -313,22 +313,22 @@ export function SearchPalette() {
                     onKeyDown={event => tagKey(event, tag.name)}
                     type="button"
                     onClick={() => applyTagFilter(tag.name)}
-                    className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+                    className="rounded-md wrap-anywhere bg-accent px-2 py-0.5 text-xs font-medium text-primary hover:underline"
                   >
                     #{tag.name}
-                    <span className="ml-1 opacity-60">{hit.noteCount}</span>
+                    <span className="ml-1 font-semibold">{hit.noteCount}</span>
                   </button>
                 )
               })}
             </div>
           ) : null}
 
-          <div id="search-hits" role="listbox" aria-label="Search results" aria-busy={searching} className="max-h-[46vh] min-h-28 overflow-y-auto p-1.5">
+          <div id="search-hits" role="listbox" aria-label="Search results" aria-busy={searching} className="max-h-[46vh] min-h-28 divide-y overflow-y-auto">
             {!query.trim() ? (
-              <div className="flex h-24 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground">
+              <div className="flex min-h-24 flex-col items-center justify-center gap-1 text-center text-xs text-muted-foreground">
                 <CircleHelp className="size-5" />
                 <p>Search by a word, a phrase, or a half-remembered idea.</p>
-                <p className="text-[10px]">Prefix with #tag to filter by tag.</p>
+                <p className="text-xs">Prefix with #tag to filter by tag.</p>
               </div>
             ) : current?.failed ? (
               <p role="alert" className="p-4 text-center text-xs">Search failed. Edit the query to try again.</p>
@@ -352,20 +352,20 @@ export function SearchPalette() {
                     onMouseEnter={() => setActive(index)}
                     onClick={() => void openResult(index)}
                     className={cn(
-                      'cursor-pointer rounded-md px-2.5 py-2',
+                      'cursor-pointer px-5 py-3',
                       index === active && 'bg-accent text-accent-foreground',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium">
+                      <span className="note-title truncate">
                         {note?.title || 'Untitled'}
                       </span>
-                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {hit.score.toFixed(2)}
                       </span>
                     </div>
                     <p
-                      className="mt-0.5 line-clamp-2 text-xs text-muted-foreground [&_mark]:rounded [&_mark]:bg-primary/20 [&_mark]:text-foreground"
+                      className="mt-1 line-clamp-2 wrap-anywhere text-sm text-muted-foreground [&_mark]:rounded [&_mark]:bg-primary/20 [&_mark]:text-foreground"
                     >
                       <SearchSnippet text={hit.snippet} keyword={hit.parts.kw !== undefined} />
                     </p>
@@ -381,7 +381,7 @@ export function SearchPalette() {
                               event.stopPropagation()
                               applyTagFilter(tag.name)
                             }}
-                            className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                            className="rounded-md wrap-anywhere bg-muted px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-primary"
                           >
                             #{tag.name}
                           </button>
@@ -395,7 +395,7 @@ export function SearchPalette() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
             <span role="status" className="tabular-nums">
               {hits.length} results, {ms} ms, {provisional ? 'keyword' : target}
             </span>

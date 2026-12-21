@@ -12,6 +12,7 @@ import type { SearchMode } from '@/engine/api'
 import { Button } from '@/components/ui/button'
 import { errorMessage, showError } from '../lib/actions'
 import { useUiStore } from '../store'
+import { AppearancePanel } from './AppearancePanel'
 import { Sheet } from './primitives'
 
 const MODES: SearchMode[] = ['keyword', 'semantic', 'hybrid']
@@ -38,9 +39,9 @@ function SwitchRow({
       <Switch.Root
         checked={checked}
         onCheckedChange={onCheckedChange}
-        className="relative h-5 w-9 shrink-0 rounded-full bg-input outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[state=checked]:bg-primary"
+        aria-label={label} className="setting-switch"
       >
-        <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-background shadow transition-transform duration-150 data-[state=checked]:translate-x-[18px] motion-reduce:transition-none" />
+        <Switch.Thumb />
       </Switch.Root>
     </label>
   )
@@ -123,7 +124,7 @@ export function SettingsSheet() {
       open={open}
       onOpenChange={value => { if (!busy) { setFailure(''); setOpen(value) } }}
       title="Settings"
-      description="Retrieval defaults and workspace data."
+      description="Preferences are saved on this device."
       trigger={
         <Button variant="ghost" size="sm" className="w-full justify-start gap-2">
           <SettingsIcon className="size-4" />
@@ -131,7 +132,11 @@ export function SettingsSheet() {
         </Button>
       }
     >
-      <div className="space-y-6" aria-busy={busy}>
+      <div className="shrink-0">
+        <h2 className="text-lg font-semibold">Appearance</h2>
+        <AppearancePanel />
+      </div>
+      <div className="shrink-0 divide-y [&>section]:py-5" aria-busy={busy}>
         <section>
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Default search mode
@@ -142,13 +147,13 @@ export function SettingsSheet() {
             onValueChange={(value) => {
               if (value) setMode(value as SearchMode)
             }}
-            className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
+            className="mode-tabs"
           >
             {MODES.map((value) => (
               <ToggleGroup.Item
                 key={value}
                 value={value}
-                className="rounded-md px-2 py-1.5 text-xs capitalize text-muted-foreground outline-none hover:bg-background/60 data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+                className="capitalize"
               >
                 {value}
               </ToggleGroup.Item>
@@ -156,10 +161,10 @@ export function SettingsSheet() {
           </ToggleGroup.Root>
         </section>
 
-        <section className="divide-y">
+        <section className="space-y-2">
           <SwitchRow
             label="Auto mode"
-            description="Apply confident tag suggestions without a click."
+            description="Automatically apply confident suggestions for existing tags."
             checked={autoTag}
             onCheckedChange={setAutoTag}
           />
@@ -200,7 +205,7 @@ export function SettingsSheet() {
           </div>
           {failure && <p role="alert" className="mt-2 text-xs text-destructive">{failure}</p>}
           {busy && <p role="status" className="mt-2 text-xs">Preparing workspace…</p>}
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Export writes a JSON backup. Import replaces the current workspace and rebuilds the index.
           </p>
         </section>
@@ -213,7 +218,7 @@ export function SettingsSheet() {
             className="flex items-center gap-2 text-sm text-primary hover:underline"
           >
             <FlaskConical className="size-4" />
-            Evaluation (dev)
+            Open evaluation
           </Link>
         </section>
       </div>

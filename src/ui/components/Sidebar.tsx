@@ -9,7 +9,7 @@ import {
   Loader2,
   Map as MapIcon,
   Search,
-  Sparkles,
+  Notebook,
 } from 'lucide-react'
 import { rebuildAll } from '@/engine/api'
 import { showError } from '../lib/actions'
@@ -33,7 +33,7 @@ function NavItem({ to, icon, label, badge, end }: NavItemProps) {
   const { pathname } = useLocation()
   const inEditor = to === '/' && pathname.startsWith('/n/')
   if (inEditor) return (
-    <Link to="/" aria-current="location" className="flex items-center gap-2 rounded-md bg-accent px-2 py-1.5 text-sm font-medium text-foreground">
+    <Link to="/" aria-current="location" className="flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-medium text-foreground">
       {icon}{label}
     </Link>
   )
@@ -43,7 +43,7 @@ function NavItem({ to, icon, label, badge, end }: NavItemProps) {
       end={end}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground',
+          'flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground',
           'transition-colors hover:bg-accent hover:text-foreground motion-reduce:transition-none',
           isActive && 'bg-accent font-medium text-foreground',
         )
@@ -78,7 +78,7 @@ function ModelStatus() {
   const percent = statusPercent(engine.progress)
   return (
     <div role="status" className="shrink-0 border-b bg-muted/40 px-3 py-2">
-      <div className="flex items-center justify-between text-[11px] font-medium">
+      <div className="flex items-center justify-between text-xs font-medium">
         <span className="flex items-center gap-1.5">
           <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
           {percent >= 100 ? 'Preparing search' : 'Loading MiniLM'}
@@ -86,7 +86,7 @@ function ModelStatus() {
         <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
       </div>
       <ProgressBar className="mt-1.5" value={percent} />
-      <p className="mt-1.5 text-[10px] leading-tight text-muted-foreground">
+      <p className="mt-1.5 text-xs leading-tight text-muted-foreground">
         Keyword only — semantic search is unavailable until the model is ready.
       </p>
     </div>
@@ -101,7 +101,7 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
   const expanded = expandedAt === key
 
   return (
-    <aside aria-label="Workspace" className="flex max-h-[70svh] shrink-0 flex-col border-b bg-sidebar text-sidebar-foreground md:h-full md:max-h-none md:w-56 md:border-r md:border-b-0 xl:w-60"
+    <aside aria-label="Workspace" className="flex max-h-[70svh] shrink-0 flex-col border-b bg-sidebar text-sidebar-foreground @min-[48rem]:h-full @min-[48rem]:max-h-none @min-[48rem]:w-(--sidebar-width) @min-[48rem]:border-r @min-[48rem]:border-b-0"
       onKeyDown={event => {
         if (event.key === 'Escape' && expanded && event.currentTarget.contains(event.target as Node)) {
           setExpandedAt(undefined)
@@ -109,24 +109,24 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
         }
       }}>
       <button type="button" id="workspace-toggle" aria-controls="workspace-menu" aria-expanded={expanded}
-        className="flex shrink-0 justify-between px-4 py-3 text-sm font-medium md:hidden"
+        className="flex shrink-0 justify-between px-4 py-3 text-sm font-medium @min-[48rem]:hidden"
         onClick={() => setExpandedAt(expanded ? undefined : key)}>
         Semantic Notes <span>{expanded ? 'Close menu' : 'Menu'}</span>
       </button>
-      <div id="workspace-menu" className={cn('min-h-0 flex-auto flex-col overflow-y-auto md:flex', expanded ? 'flex' : 'hidden')}>
+      <div id="workspace-menu" className={cn('min-h-0 flex-auto flex-col overflow-y-auto @min-[48rem]:flex', expanded ? 'flex' : 'hidden')}>
         <ModelStatus />
 
-        <div className="shrink-0 px-3 pb-2 pt-3">
-          <div className="hidden items-center gap-2 px-1 md:flex">
-            <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <Sparkles className="size-3.5" />
+        <div className="shrink-0 px-3 pb-4 pt-5">
+          <div className="hidden items-center gap-2 px-1 @min-[48rem]:flex">
+            <span className="flex size-5 items-center justify-center text-primary">
+              <Notebook className="size-5" />
             </span>
-            <span className="text-sm font-semibold tracking-tight">Semantic Notes</span>
+            <span className="text-base font-semibold tracking-tight">Semantic Notes</span>
           </div>
           <button
             type="button"
             onClick={() => openPalette()}
-            className="mt-3 flex w-full items-center gap-2 rounded-md border bg-background/70 px-2.5 py-1.5 text-xs text-muted-foreground shadow-sm hover:bg-accent hover:text-foreground"
+            className="mt-5 flex w-full items-center gap-2 rounded-md border-border border bg-muted px-2 py-2 text-sm text-foreground hover:bg-accent hover:text-foreground"
           >
             <Search className="size-3.5" />
             <span className="flex-1 text-left">Search notes</span>
@@ -136,14 +136,14 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
 
         <nav aria-label="Main" onClick={event => {
             if ((event.target as Element).closest('a')) setExpandedAt(undefined)
-          }} className="shrink-0 px-2 pb-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
+          }} className="shrink-0 px-2 pb-3 @min-[48rem]:min-h-0 @min-[48rem]:flex-1 @min-[48rem]:overflow-y-auto">
           <div className="space-y-0.5">
             <NavItem to="/" icon={<FileText className="size-4" />} label="All notes" end />
             <NavItem to="/inbox" icon={<InboxIcon className="size-4" />} label="Inbox" badge={pendingCount} />
             <NavItem to="/map" icon={<MapIcon className="size-4" />} label="Map" />
           </div>
 
-          <div className="mb-1 mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="mb-2 mt-6 border-t px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Tags
           </div>
           <TagTree tree={tree} selected={splitQuery(query).filters} filter={name => openPalette('#' + name)} />

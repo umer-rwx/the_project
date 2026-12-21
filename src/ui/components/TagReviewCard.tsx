@@ -35,7 +35,7 @@ export function TagReviewCard({ item, tree, disabled, sharedKey, submit }: Props
           {merge ? 'Similarity' : 'Confidence'} {Math.round(100 * (merge ? item.sim : item.confidence))}%
         </p>
       </CardHeader>
-      <CardContent className="space-y-2 text-sm">
+      <CardContent className="space-y-3 text-sm leading-relaxed">
         <p>{effect}</p>
         {issue && <p className="text-destructive">{issue}</p>}
         {sharedKey && <p className="text-xs text-muted-foreground">Dismissing hides both proposals for this pair.</p>}

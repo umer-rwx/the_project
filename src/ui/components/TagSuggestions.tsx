@@ -133,19 +133,19 @@ export function TagSuggestions({ noteId, title, restoredEmbedding, isCurrent, on
   }
   if (!result.items.length) return <span role="status" className="sr-only">No pending suggestions</span>
   return (
-    <div ref={group} className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Tag suggestions">
-      <span className="text-[11px] text-muted-foreground">Suggestions</span>
+    <div ref={group} className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Tag suggestions">
+      <span className="text-xs text-muted-foreground">Suggested tags</span>
       {result.items.map((item, index) => {
         const confident = item.band === 'confident'
         const label = item.kind === 'new' ? `Create “${item.name}”?` : `#${item.name}`
         return (
-          <Badge key={suggestionKey(item)} variant={confident ? 'accent' : 'outline'}
-            onKeyDown={event => keyboard(event, index, item)} className="gap-1.5 py-1">
+          <Badge key={suggestionKey(item)} variant="outline"
+            onKeyDown={event => keyboard(event, index, item)} className={confident ? 'gap-2 border-primary px-2 py-1 text-primary' : 'gap-2 border-input px-2 py-1'}>
             <button type="button" data-accept disabled={busy} onClick={() => void decide(item, true, index)}
               aria-label={`Accept ${label}${confident ? ', confident' : ''}`}
               aria-keyshortcuts="Enter Backspace Alt+ArrowUp Alt+ArrowDown"
-              className="flex min-w-0 items-center gap-1 rounded">
-              {confident && <span aria-hidden="true" title="Confident">★</span>}
+              className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded">
+              {confident && <span aria-hidden="true" title="Confident">Confident</span>}
               <span className="truncate">{label}</span>
               <Check className="size-3.5 shrink-0" />
             </button>

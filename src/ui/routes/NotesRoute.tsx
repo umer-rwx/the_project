@@ -2,7 +2,7 @@ import { EditorRoute } from './EditorRoute'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ScrollArea } from 'radix-ui'
-import { FileText, Loader2, Plus, Sparkles } from 'lucide-react'
+import { FileText, Loader2, Plus, Notebook } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNoteTags, useNotes } from '@/db/hooks'
 import type { Note } from '@/types'
@@ -22,17 +22,17 @@ function NoteRow({ active, note, onSelect }: { active: boolean; note: Note; onSe
       type="button"
       aria-current={active ? 'page' : undefined}
       onClick={onSelect}
-      className="block w-full aria-current-page:border-border aria-current-page:bg-accent rounded-md border border-transparent px-2.5 py-2 text-left hover:border-border hover:bg-accent/60"
+      className="note-row block w-full aria-current-page:bg-accent border-b px-4 text-left hover:bg-muted"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-medium">{note.title || 'Untitled'}</span>
-        <span className="shrink-0 text-[10px] text-muted-foreground">
+        <span className="min-w-0 note-title truncate">{note.title || 'Untitled'}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">
           {relativeTime(note.updatedAt)}
         </span>
       </div>
-      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{firstLine(note.body)}</p>
+      <p className="mt-1 truncate text-[.8125rem] text-muted-foreground">{firstLine(note.body)}</p>
       {visible.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap gap-1">
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
           {visible.map((row) => (
             <Badge key={row.tagId} variant={row.source === 'auto' ? 'dashed' : 'solid'}>
               #{row.tag?.name}
@@ -62,10 +62,10 @@ function Onboarding({
     <Card className="w-full max-w-md">
       <CardHeader>
         <span className="mb-1 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Sparkles className="size-4" />
+          <Notebook className="size-4" />
         </span>
-        <CardTitle className="text-lg">Start finding notes faster</CardTitle>
-        <CardDescription>Add 5 notes, or start from a Zettelkasten template</CardDescription>
+        <CardTitle className="text-lg">Start your workspace</CardTitle>
+        <CardDescription>Write your first note or explore 120 linked sample notes.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-2">
@@ -80,7 +80,7 @@ function Onboarding({
         {progress && progress.total > 0 ? (
           <div className="mt-4" role="status">
             <ProgressBar value={(progress.done / progress.total) * 100} />
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               Indexing {progress.done} of {progress.total} notes…
             </p>
           </div>
@@ -120,18 +120,18 @@ export function NotesRoute() {
   }
 
   return (
-    <div className="flex h-full min-h-0">
-      <section aria-label="Notes" className={cn('w-full min-w-0 shrink-0 flex-col border-r lg:flex lg:w-64 2xl:w-[340px]',
+    <div className="@container flex h-full min-h-0">
+      <section aria-label="Notes" className={cn('w-full min-w-0 shrink-0 flex-col border-r @min-[48rem]:flex @min-[48rem]:w-(--notes-width)',
         id || notes?.length === 0 || busy ? 'hidden' : 'flex')}>
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b min-h-16 px-4 py-2.5">
           <div className="min-w-0">
-            <h1 tabIndex={-1} data-route-focus={!id || undefined} className="truncate text-sm font-semibold tracking-tight">All notes</h1>
-            <p className="text-[11px] text-muted-foreground">
+            <h1 tabIndex={-1} data-route-focus={!id || undefined} className="truncate text-base font-semibold tracking-tight">All notes</h1>
+            <p className="text-xs text-muted-foreground">
               {notes?.length ?? 0} {notes?.length === 1 ? 'note' : 'notes'}
             </p>
           </div>
           <Button
-            variant="ghost"
+            variant="default"
             size="icon-sm"
             onClick={() => void create()}
             disabled={busy}
@@ -143,8 +143,8 @@ export function NotesRoute() {
         </header>
 
         <ScrollArea.Root className="min-h-0 flex-1 overflow-hidden">
-          <ScrollArea.Viewport className="h-full w-full [&>div]:table-fixed">
-            <div className="space-y-0.5 p-2">
+          <ScrollArea.Viewport className="h-full w-full [&>div]:!block [&>div]:w-full">
+            <div className="min-w-0">
               {notes === undefined ? (
                 <p role="status" className="px-2 py-6 text-center text-xs text-muted-foreground">Loading notes…</p>
               ) : notes.length === 0 ? (
@@ -162,15 +162,15 @@ export function NotesRoute() {
             orientation="vertical"
             className="flex w-2 touch-none select-none p-0.5"
           >
-            <ScrollArea.Thumb className={cn('relative flex-1 rounded-full bg-border')} />
+            <ScrollArea.Thumb className={cn('relative flex-1 rounded-full bg-input')} />
           </ScrollArea.Scrollbar>
         </ScrollArea.Root>
       </section>
 
       {id ? (
-        <section className="min-w-0 flex-1" aria-label="Editor"><EditorRoute /></section>
+        <section className="@container min-w-0 flex-1" aria-label="Editor"><EditorRoute /></section>
       ) : (
-        <section className={cn('min-w-0 flex-1 items-center justify-center overflow-y-auto p-3 sm:p-8 lg:flex',
+        <section className={cn('min-w-0 flex-1 items-center justify-center overflow-y-auto p-3 sm:p-8 @min-[48rem]:flex',
           notes?.length === 0 || busy ? 'flex' : 'hidden')}>
           {notes === undefined ? (
             <p className="text-sm text-muted-foreground">Loading…</p>

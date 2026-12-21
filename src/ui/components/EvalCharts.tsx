@@ -4,18 +4,18 @@ import type { SweepResult } from '@/engine/calibration'
 /** Horizontal bars for one 0-1 metric; a single series, so one colour and no legend. */
 export function MetricBars({ title, rows }: { title: string; rows: { label: string; value: number }[] }) {
   return (
-    <figure>
+    <figure className="min-w-0">
       <figcaption className="mb-2 text-xs font-medium">{title}</figcaption>
       <div className="space-y-2">
         {rows.map((row) => (
           <div
             key={row.label}
             title={`${row.label}: ${row.value.toFixed(3)}`}
-            className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-2 rounded text-xs hover:bg-muted/60"
+            className="grid grid-cols-[minmax(0,7.5rem)_minmax(1rem,1fr)_2rem] items-center gap-2 rounded text-xs hover:bg-muted/60"
           >
             <span className="truncate text-muted-foreground">{row.label}</span>
             <span className="border-l py-0.5">
-              <span className="block h-4 rounded-r bg-primary" style={{ width: `${row.value * 100}%` }} />
+              <span className="block h-2 rounded-r bg-primary" style={{ width: `${row.value * 100}%` }} />
             </span>
             <span className="text-right tabular-nums">{row.value.toFixed(2)}</span>
           </div>
@@ -27,7 +27,7 @@ export function MetricBars({ title, rows }: { title: string; rows: { label: stri
 
 const W = 260
 const H = 130
-const PAD = { left: 28, right: 10, top: 10, bottom: 20 }
+const PAD = { left: 30, right: 18, top: 10, bottom: 20 }
 
 /** Metric against threshold, with the target and the value the sweep picked. */
 export function SweepChart({ title, sweep, target, current }: {
@@ -48,9 +48,9 @@ export function SweepChart({ title, sweep, target, current }: {
   const shown = hover === null ? picked : points[hover]
 
   return (
-    <figure>
+    <figure className="min-w-0">
       <figcaption className="text-xs font-medium">{title}</figcaption>
-      <p className="mb-1 text-[11px] tabular-nums text-muted-foreground">
+      <p className="mb-1 text-xs tabular-nums text-muted-foreground">
         {hover === null && missed
           ? `No value meets the target (config ${current})`
           : `${hover === null ? 'Sweep picks' : 'At'} ${shown.threshold.toFixed(3)}: ${shown.value.toFixed(2)}${hover === null ? ` (config ${current})` : ''}`}
@@ -59,12 +59,12 @@ export function SweepChart({ title, sweep, target, current }: {
         {[0, 0.5, 1].map((tick) => (
           <g key={tick}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} className="stroke-border" />
-            <text x={PAD.left - 5} y={y(tick) + 3} textAnchor="end" className="fill-muted-foreground text-[9px]">{tick}</text>
+            <text x={PAD.left - 5} y={y(tick) + 3} textAnchor="end" className="fill-muted-foreground text-[.6875rem]">{tick}</text>
           </g>
         ))}
         {[first, last].map((tick) => (
           <text
-            key={tick} x={x(tick)} y={H - 6} className="fill-muted-foreground text-[9px]"
+            key={tick} x={x(tick)} y={H - 6} className="fill-muted-foreground text-[.6875rem]"
             textAnchor={tick === first ? 'start' : 'end'}
           >
             {tick.toFixed(2)}
@@ -76,7 +76,7 @@ export function SweepChart({ title, sweep, target, current }: {
               x1={PAD.left} x2={W - PAD.right} y1={y(target)} y2={y(target)}
               strokeWidth={1.5} strokeDasharray="6 4" className="stroke-muted-foreground"
             />
-            <text x={W - PAD.right} y={y(target) - 4} textAnchor="end" className="fill-muted-foreground text-[9px]">
+            <text x={W - PAD.right} y={y(target) - 4} textAnchor="end" className="fill-muted-foreground text-[.6875rem]">
               target {target.toFixed(2)}
             </text>
           </>

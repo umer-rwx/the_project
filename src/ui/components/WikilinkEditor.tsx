@@ -12,6 +12,11 @@ type Props = {
   onEdit: (body: string) => void
 }
 
+function fit(field: HTMLTextAreaElement) {
+  field.style.height = 'auto'
+  field.style.height = field.scrollHeight + 'px'
+}
+
 export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const lastSelection = useRef(-1)
@@ -25,8 +30,7 @@ export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
 
   useLayoutEffect(() => {
     const field = input.current!
-    field.style.height = 'auto'
-    field.style.height = Math.max(240, field.scrollHeight) + 'px'
+    fit(field)
     if (restore.current !== null) {
       const pos = restore.current
       restore.current = null
@@ -34,6 +38,27 @@ export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
       field.setSelectionRange(pos, pos)
     }
   }, [body])
+
+  // The mirror, caret anchor and textarea share the same type metrics.
+  useLayoutEffect(() => {
+    const field = input.current!
+    let width = field.clientWidth
+    const refit = () => { if (field.isConnected) fit(field) }
+    const observer = new ResizeObserver(() => {
+      if (width === field.clientWidth) return
+      width = field.clientWidth
+      refit()
+    })
+    observer.observe(field)
+    window.addEventListener('appearancechange', refit)
+    document.fonts.ready.then(refit)
+    document.fonts.addEventListener('loadingdone', refit)
+    return () => {
+      window.removeEventListener('appearancechange', refit)
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', refit)
+    }
+  }, [])
 
   useLayoutEffect(() => {
     if (cursor !== null) document.getElementById('wiki-option-' + selected)?.scrollIntoView({ block: 'nearest' })
@@ -66,7 +91,7 @@ export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
 
   // Mirror only the paint layer. Selection, input, spellcheck and the caret
   // remain native textarea behaviour, and no markup enters the saved text.
-  const layout = 'w-full border-0 px-0 py-2 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word]'
+  const layout = 'w-full border-0 px-0 py-2 writing whitespace-pre-wrap [overflow-wrap:break-word]'
   const mirror = []
   let offset = 0
   for (const link of unresolved) {
@@ -123,7 +148,7 @@ export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
         />
       </div>
       {unresolved.length > 0 && (
-        <p id="unresolved-summary" className="mt-1 text-[11px] text-muted-foreground">
+        <p id="unresolved-summary" className="mt-1 text-xs text-muted-foreground">
           {unresolved.length} unresolved {unresolved.length === 1 ? 'link' : 'links'} · Check for missing or duplicate titles.
         </p>
       )}
@@ -133,7 +158,7 @@ export function WikilinkEditor({ ref, body, targets, onEdit }: Props) {
           onCloseAutoFocus={event => event.preventDefault()}
           onInteractOutside={event => { if (event.target === input.current) event.preventDefault() }}
           onMouseDown={event => event.preventDefault()}
-          className="z-50 w-64 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+          className="z-50 w-64 max-w-[94vw] rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
           <div role="listbox" id="wiki-options" aria-label="Link to note"
             className="max-h-[min(12rem,var(--radix-popover-content-available-height))] overflow-y-auto">
             {matches.map((note, index) => (

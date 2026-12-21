@@ -167,7 +167,7 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
             ))}
           </div>
 
-          <p className="mt-2 border-t pt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
             ↵ pick first row · ⌘/Ctrl+↵ create
           </p>
         </Popover.Content>
