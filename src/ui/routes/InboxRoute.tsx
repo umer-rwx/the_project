@@ -1,11 +1,19 @@
 import { Inbox as InboxIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { TagReviewCard } from '../components/TagReviewCard'
 import { ProposalCard } from '../components/ProposalCard'
 import { Card, PageHeader } from '../components/primitives'
 import type { useProposals } from '../lib/useProposals'
 
 export function InboxRoute({ inbox }: { inbox: ReturnType<typeof useProposals> }) {
   const { state, modelReady, failed, names, titles, submit, retry } = inbox
+  const disabled = !!state.pending || state.phase !== 'ready'
+  const keys = new Set<string>()
+  const shared = new Set<string>()
+  for (const item of state.items) {
+    if (keys.has(item.key)) shared.add(item.key)
+    keys.add(item.key)
+  }
   const message = failed ? 'Semantic indexing unavailable. Use Retry MiniLM in the sidebar.'
     : !modelReady ? 'Preparing MiniLM…'
     : state.pending ? 'Saving review…'
@@ -15,7 +23,7 @@ export function InboxRoute({ inbox }: { inbox: ReturnType<typeof useProposals> }
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Inbox" subtitle="Review new tags suggested for related notes." />
+      <PageHeader title="Inbox" subtitle="Review new tags, merges and parent relationships." />
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <div className="mx-auto max-w-2xl space-y-4">
           {state.error && (
@@ -32,10 +40,14 @@ export function InboxRoute({ inbox }: { inbox: ReturnType<typeof useProposals> }
               </Card>
             )}
           </div>
-          {state.items.map(proposal => (
-            <ProposalCard key={proposal.key} proposal={proposal} names={names} titles={titles}
-              disabled={!!state.pending || state.phase !== 'ready'} submit={submit} />
-          ))}
+          {state.items.map(item => {
+            const key = item.kind + ':' + item.key
+            return item.kind === 'new-tag'
+              ? <ProposalCard key={key} proposal={item} names={names} titles={titles}
+                  disabled={disabled} submit={submit} />
+              : inbox.tree && <TagReviewCard key={key} item={item} tree={inbox.tree} sharedKey={shared.has(item.key)}
+                  disabled={disabled} submit={submit} />
+          })}
         </div>
       </div>
     </div>

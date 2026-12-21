@@ -1,8 +1,9 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from 'sonner'
-import { useNotes, useTags } from '@/db/hooks'
-import { getAllDismissals } from '@/db/repositories'
+import { useNotes } from '@/db/hooks'
+import { buildTagTree } from './tagTree'
+import { getAllDismissals, getAllTags, getAllNoteTags } from '@/db/repositories'
 import { editorsBusy, watchEditorActivity } from './editorSession'
 import { createProposalInbox, type Submit } from './proposals'
 import { useEngineStatus } from './useEngineStatus'
@@ -13,9 +14,12 @@ export function useProposals() {
   const busy = useSyncExternalStore(watchEditorActivity, editorsBusy)
   const { modelReady, queued } = useEngineStatus()
   const notes = useNotes()
-  const tags = useTags()
+  const tree = useLiveQuery(async () => {
+    const [tags, rows] = await Promise.all([getAllTags(), getAllNoteTags()])
+    return buildTagTree(tags, rows)
+  }, [])
   const dismissals = useLiveQuery(() => getAllDismissals(), [])
-  const ready = modelReady && !busy && !!notes && !!tags && !!dismissals
+  const ready = modelReady && !busy && !!notes && !!tree && !!dismissals
 
   useLayoutEffect(() => {
     inbox.workspace(ready)
@@ -23,13 +27,15 @@ export function useProposals() {
   }, [inbox, ready, notes])
 
   useLayoutEffect(() => {
-    inbox.refresh()
-  }, [inbox, tags, dismissals])
+    inbox.updateTags(tree)
+  }, [inbox, tree, dismissals])
 
-  const submit: Submit = async (proposal, edits) => {
-    const result = await inbox.submit(proposal, edits)
+  const submit: Submit = async (proposal, decision) => {
+    const result = await inbox.submit(proposal, decision)
     if (!result) return
-    toast.success(edits ? 'Tag created and applied' : 'Proposal dismissed', {
+    const message = !decision ? 'Proposal dismissed' : proposal.kind === 'merge' ? 'Tags merged'
+      : proposal.kind === 'parent' ? 'Parent tag updated' : 'Tag created and applied'
+    toast.success(message, {
       description: result.logged ? undefined : 'Could not record the review event.',
     })
   }
@@ -37,6 +43,7 @@ export function useProposals() {
   return {
     state, submit, retry: inbox.refresh, modelReady, failed: !modelReady && queued === 0,
     titles: new Map(notes?.map(note => [note.id, note.title.trim() || 'Untitled'])),
-    names: new Set(tags?.map(tag => tag.name)),
+    tree,
+    names: new Set(tree ? [...tree.nodes.values()].map(node => node.tag.name) : []),
   }
 }

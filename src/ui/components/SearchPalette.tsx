@@ -123,7 +123,7 @@ export function SearchPalette() {
       setResponse({ query, mode: target, failed: true, preview: false })
       showError(errorMessage(error, 'Search failed'))
     })
-  }, [open, query, mode, target])
+  }, [open, query, mode, target, tags])
 
   useEffect(() => {
     if (open) document.getElementById(`search-hit-${active}`)?.scrollIntoView({ block: 'nearest' })

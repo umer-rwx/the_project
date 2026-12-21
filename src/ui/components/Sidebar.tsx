@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Collapsible } from 'radix-ui'
+import { TagTree } from './TagTree'
+import { splitQuery } from '../lib/palette'
+import type { TagTreeData } from '../lib/tagTree'
 import {
-  ChevronRight,
   FileText,
   Inbox as InboxIcon,
   Loader2,
@@ -10,8 +11,6 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import type { TagWithCount } from '@/db/hooks'
-import { useTags } from '@/db/hooks'
 import { rebuildAll } from '@/engine/api'
 import { showError } from '../lib/actions'
 import { cn } from '@/lib/utils'
@@ -94,73 +93,8 @@ function ModelStatus() {
   )
 }
 
-function TagTree() {
-  const tags = useTags()
-  const openPalette = useUiStore((state) => state.openPalette)
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-
-  if (!tags?.length) {
-    return <p className="px-2 py-1 text-xs text-muted-foreground">No tags yet.</p>
-  }
-
-  const byId = new Map(tags.map((tag) => [tag.id, tag]))
-  const children = new Map<string | null, TagWithCount[]>()
-  for (const tag of tags) {
-    const parent = tag.parentId && byId.has(tag.parentId) ? tag.parentId : null
-    const siblings = children.get(parent) ?? []
-    siblings.push(tag)
-    children.set(parent, siblings)
-  }
-
-  const renderNodes = (parentId: string | null, depth: number): ReactNode => {
-    if (depth > 3) return null
-    return (children.get(parentId) ?? []).map((tag) => {
-      const kids = children.get(tag.id) ?? []
-      const name = (
-        <>
-          <span className="min-w-0 flex-1 truncate">#{tag.name}</span>
-          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-            {tag.noteCount}
-          </span>
-        </>
-      )
-
-      if (!kids.length || depth === 3) {
-        return (
-          <button
-            key={tag.id}
-            type="button"
-            onClick={() => openPalette(`#${tag.name}`)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <span className="w-3 shrink-0" />
-            {name}
-          </button>
-        )
-      }
-
-      return (
-        <Collapsible.Root
-          key={tag.id}
-          open={!collapsed[tag.id]}
-          onOpenChange={(open) => setCollapsed((prev) => ({ ...prev, [tag.id]: !open }))}
-        >
-          <Collapsible.Trigger className="group flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground [&[data-state=open]_.tree-chevron]:rotate-90">
-            <ChevronRight className="tree-chevron size-3 shrink-0 transition-transform motion-reduce:transition-none" />
-            {name}
-          </Collapsible.Trigger>
-          <Collapsible.Content className="pl-2">
-            {renderNodes(tag.id, depth + 1)}
-          </Collapsible.Content>
-        </Collapsible.Root>
-      )
-    })
-  }
-
-  return <div className="space-y-0.5">{renderNodes(null, 1)}</div>
-}
-
-export function Sidebar({ pendingCount }: { pendingCount: number }) {
+export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: TagTreeData }) {
+  const query = useUiStore(state => state.paletteQuery)
   const openPalette = useUiStore((state) => state.openPalette)
   const { key } = useLocation()
   const [expandedAt, setExpandedAt] = useState<string>()
@@ -212,7 +146,7 @@ export function Sidebar({ pendingCount }: { pendingCount: number }) {
           <div className="mb-1 mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Tags
           </div>
-          <TagTree />
+          <TagTree tree={tree} selected={splitQuery(query).filters} filter={name => openPalette('#' + name)} />
         </nav>
 
         <div className="shrink-0 border-t p-2">
