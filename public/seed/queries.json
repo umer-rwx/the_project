@@ -1,0 +1,1550 @@
+[
+ {
+  "id": "q001",
+  "type": "known",
+  "text": "that thing where threads wait on each other",
+  "relevant": [
+   "n001"
+  ]
+ },
+ {
+  "id": "q002",
+  "type": "known",
+  "text": "comparing two ways of sharing processor time",
+  "relevant": [
+   "n002"
+  ]
+ },
+ {
+  "id": "q003",
+  "type": "known",
+  "text": "which memory block gets thrown out first",
+  "relevant": [
+   "n003"
+  ]
+ },
+ {
+  "id": "q004",
+  "type": "known",
+  "text": "my own command line with pipes",
+  "relevant": [
+   "n004"
+  ]
+ },
+ {
+  "id": "q005",
+  "type": "known",
+  "text": "producer and consumer sharing a buffer safely",
+  "relevant": [
+   "n005"
+  ]
+ },
+ {
+  "id": "q006",
+  "type": "known",
+  "text": "going downhill step by step to fit weights",
+  "relevant": [
+   "n006"
+  ]
+ },
+ {
+  "id": "q007",
+  "type": "known",
+  "text": "memorises training data but fails on new examples",
+  "relevant": [
+   "n007"
+  ]
+ },
+ {
+  "id": "q008",
+  "type": "known",
+  "text": "why accuracy is misleading for rare cases",
+  "relevant": [
+   "n008"
+  ]
+ },
+ {
+  "id": "q009",
+  "type": "known",
+  "text": "recognising handwritten numbers assignment",
+  "relevant": [
+   "n009"
+  ]
+ },
+ {
+  "id": "q010",
+  "type": "known",
+  "text": "grouping points without any labels",
+  "relevant": [
+   "n010"
+  ]
+ },
+ {
+  "id": "q011",
+  "type": "known",
+  "text": "two weeks abroad day by day plan",
+  "relevant": [
+   "n011"
+  ]
+ },
+ {
+  "id": "q012",
+  "type": "known",
+  "text": "is the unlimited train ticket worth it",
+  "relevant": [
+   "n012"
+  ]
+ },
+ {
+  "id": "q013",
+  "type": "known",
+  "text": "shrines to see early before crowds",
+  "relevant": [
+   "n013"
+  ]
+ },
+ {
+  "id": "q014",
+  "type": "known",
+  "text": "street snacks and noodles to eat abroad",
+  "relevant": [
+   "n014"
+  ]
+ },
+ {
+  "id": "q015",
+  "type": "known",
+  "text": "regrets and tips from the holiday",
+  "relevant": [
+   "n015"
+  ]
+ },
+ {
+  "id": "q016",
+  "type": "known",
+  "text": "three day lifting routine for starters",
+  "relevant": [
+   "n016"
+  ]
+ },
+ {
+  "id": "q017",
+  "type": "known",
+  "text": "leg hurts when jogging downhill",
+  "relevant": [
+   "n017"
+  ]
+ },
+ {
+  "id": "q018",
+  "type": "known",
+  "text": "preparing for a longer race in spring",
+  "relevant": [
+   "n018"
+  ]
+ },
+ {
+  "id": "q019",
+  "type": "known",
+  "text": "cheap ways to build muscle through diet",
+  "relevant": [
+   "n019"
+  ]
+ },
+ {
+  "id": "q020",
+  "type": "known",
+  "text": "stiff back and shoulders from sitting",
+  "relevant": [
+   "n020"
+  ]
+ },
+ {
+  "id": "q021",
+  "type": "known",
+  "text": "who does what in the team app",
+  "relevant": [
+   "n021"
+  ]
+ },
+ {
+  "id": "q022",
+  "type": "known",
+  "text": "component keeps refreshing and hammering the server",
+  "relevant": [
+   "n022"
+  ]
+ },
+ {
+  "id": "q023",
+  "type": "known",
+  "text": "browser refuses to talk to our backend",
+  "relevant": [
+   "n023"
+  ]
+ },
+ {
+  "id": "q024",
+  "type": "known",
+  "text": "two people reserved the same court slot",
+  "relevant": [
+   "n024"
+  ]
+ },
+ {
+  "id": "q025",
+  "type": "known",
+  "text": "putting our project online for the demo",
+  "relevant": [
+   "n025"
+  ]
+ },
+ {
+  "id": "q026",
+  "type": "known",
+  "text": "array trick moving inwards from both ends",
+  "relevant": [
+   "n026"
+  ]
+ },
+ {
+  "id": "q027",
+  "type": "known",
+  "text": "breaking problems into smaller overlapping ones",
+  "relevant": [
+   "n027"
+  ]
+ },
+ {
+  "id": "q028",
+  "type": "known",
+  "text": "what the careers person said I did wrong",
+  "relevant": [
+   "n028"
+  ]
+ },
+ {
+  "id": "q029",
+  "type": "known",
+  "text": "examples for tell me about a time questions",
+  "relevant": [
+   "n029"
+  ]
+ },
+ {
+  "id": "q030",
+  "type": "known",
+  "text": "deadlines for job applications this autumn",
+  "relevant": [
+   "n030"
+  ]
+ },
+ {
+  "id": "q031",
+  "type": "known",
+  "text": "lentil dinner for almost no money",
+  "relevant": [
+   "n031"
+  ]
+ },
+ {
+  "id": "q032",
+  "type": "known",
+  "text": "preparing lunches for the whole week ahead",
+  "relevant": [
+   "n032"
+  ]
+ },
+ {
+  "id": "q033",
+  "type": "known",
+  "text": "bread came out flat and dense again",
+  "relevant": [
+   "n033"
+  ]
+ },
+ {
+  "id": "q034",
+  "type": "known",
+  "text": "quick meal with barely any washing up",
+  "relevant": [
+   "n034"
+  ]
+ },
+ {
+  "id": "q035",
+  "type": "known",
+  "text": "how to chop without cutting myself",
+  "relevant": [
+   "n035"
+  ]
+ },
+ {
+  "id": "q036",
+  "type": "known",
+  "text": "black patches on ceiling and landlord ignoring me",
+  "relevant": [
+   "n036"
+  ]
+ },
+ {
+  "id": "q037",
+  "type": "known",
+  "text": "how much each housemate owes for electric",
+  "relevant": [
+   "n037"
+  ]
+ },
+ {
+  "id": "q038",
+  "type": "known",
+  "text": "cleaning rota and noise with my housemates",
+  "relevant": [
+   "n038"
+  ]
+ },
+ {
+  "id": "q039",
+  "type": "known",
+  "text": "what to inspect when choosing somewhere to rent",
+  "relevant": [
+   "n039"
+  ]
+ },
+ {
+  "id": "q040",
+  "type": "known",
+  "text": "no hot water and heating shows error code",
+  "relevant": [
+   "n040"
+  ]
+ },
+ {
+  "id": "q041",
+  "type": "known",
+  "text": "plan for the methods part of my dissertation",
+  "relevant": [
+   "n041"
+  ]
+ },
+ {
+  "id": "q042",
+  "type": "known",
+  "text": "professor says my argument is buried",
+  "relevant": [
+   "n042"
+  ]
+ },
+ {
+  "id": "q043",
+  "type": "known",
+  "text": "how to produce words every day without panic",
+  "relevant": [
+   "n043"
+  ]
+ },
+ {
+  "id": "q044",
+  "type": "known",
+  "text": "citations duplicated and broken before submission",
+  "relevant": [
+   "n044"
+  ]
+ },
+ {
+  "id": "q045",
+  "type": "known",
+  "text": "months left until I hand everything in",
+  "relevant": [
+   "n045"
+  ]
+ },
+ {
+  "id": "q046",
+  "type": "known",
+  "text": "early morning trip with lapwings in fog",
+  "relevant": [
+   "n046"
+  ]
+ },
+ {
+  "id": "q047",
+  "type": "known",
+  "text": "what to pack before going out on site",
+  "relevant": [
+   "n047"
+  ]
+ },
+ {
+  "id": "q048",
+  "type": "known",
+  "text": "sensors in the ground recording depth each hour",
+  "relevant": [
+   "n048"
+  ]
+ },
+ {
+  "id": "q049",
+  "type": "known",
+  "text": "what is eating the eggs at night",
+  "relevant": [
+   "n049"
+  ]
+ },
+ {
+  "id": "q050",
+  "type": "known",
+  "text": "landowner unhappy about us crossing his field",
+  "relevant": [
+   "n050"
+  ]
+ },
+ {
+  "id": "q051",
+  "type": "known",
+  "text": "variance much bigger than mean in my data",
+  "relevant": [
+   "n051"
+  ]
+ },
+ {
+  "id": "q052",
+  "type": "known",
+  "text": "repeated visits to same place are not independent",
+  "relevant": [
+   "n052"
+  ]
+ },
+ {
+  "id": "q053",
+  "type": "known",
+  "text": "empty surveys where no animals were seen",
+  "relevant": [
+   "n053"
+  ]
+ },
+ {
+  "id": "q054",
+  "type": "known",
+  "text": "making graphs look consistent for print",
+  "relevant": [
+   "n054"
+  ]
+ },
+ {
+  "id": "q055",
+  "type": "known",
+  "text": "fitting keeps failing with a warning about eigenvalues",
+  "relevant": [
+   "n055"
+  ]
+ },
+ {
+  "id": "q056",
+  "type": "known",
+  "text": "classic article on species you might have missed",
+  "relevant": [
+   "n056"
+  ]
+ },
+ {
+  "id": "q057",
+  "type": "known",
+  "text": "argument over letting land go back to nature",
+  "relevant": [
+   "n057"
+  ]
+ },
+ {
+  "id": "q058",
+  "type": "known",
+  "text": "getting the gist of articles in fifteen minutes",
+  "relevant": [
+   "n058"
+  ]
+ },
+ {
+  "id": "q059",
+  "type": "known",
+  "text": "studies that cannot be repeated by others",
+  "relevant": [
+   "n059"
+  ]
+ },
+ {
+  "id": "q060",
+  "type": "known",
+  "text": "whose turn to choose article and bring biscuits",
+  "relevant": [
+   "n060"
+  ]
+ },
+ {
+  "id": "q061",
+  "type": "known",
+  "text": "activity where students build who eats whom",
+  "relevant": [
+   "n061"
+  ]
+ },
+ {
+  "id": "q062",
+  "type": "known",
+  "text": "grading essays fairly without losing my mind",
+  "relevant": [
+   "n062"
+  ]
+ },
+ {
+  "id": "q063",
+  "type": "known",
+  "text": "nobody speaks when I ask the class something",
+  "relevant": [
+   "n063"
+  ]
+ },
+ {
+  "id": "q064",
+  "type": "known",
+  "text": "someone upset asked for more time on coursework",
+  "relevant": [
+   "n064"
+  ]
+ },
+ {
+  "id": "q065",
+  "type": "known",
+  "text": "safety paperwork for taking a class outdoors",
+  "relevant": [
+   "n065"
+  ]
+ },
+ {
+  "id": "q066",
+  "type": "known",
+  "text": "short summary submitted to the european meeting",
+  "relevant": [
+   "n066"
+  ]
+ },
+ {
+  "id": "q067",
+  "type": "known",
+  "text": "practising my slides and running over time",
+  "relevant": [
+   "n067"
+  ]
+ },
+ {
+  "id": "q068",
+  "type": "known",
+  "text": "large sheet to hang up, fabric or paper",
+  "relevant": [
+   "n068"
+  ]
+ },
+ {
+  "id": "q069",
+  "type": "known",
+  "text": "contacts from the event to follow up with",
+  "relevant": [
+   "n069"
+  ]
+ },
+ {
+  "id": "q070",
+  "type": "known",
+  "text": "getting reimbursed for flights and hotel",
+  "relevant": [
+   "n070"
+  ]
+ },
+ {
+  "id": "q071",
+  "type": "known",
+  "text": "asking a charity for cash for more sensors",
+  "relevant": [
+   "n071"
+  ]
+ },
+ {
+  "id": "q072",
+  "type": "known",
+  "text": "explaining every cost line to the panel",
+  "relevant": [
+   "n072"
+  ]
+ },
+ {
+  "id": "q073",
+  "type": "known",
+  "text": "they turned down my application and why",
+  "relevant": [
+   "n073"
+  ]
+ },
+ {
+  "id": "q074",
+  "type": "known",
+  "text": "money to keep doing research next year",
+  "relevant": [
+   "n074"
+  ]
+ },
+ {
+  "id": "q075",
+  "type": "known",
+  "text": "who benefits from the research in plain language",
+  "relevant": [
+   "n075"
+  ]
+ },
+ {
+  "id": "q076",
+  "type": "known",
+  "text": "what goes where in my vegetable beds",
+  "relevant": [
+   "n076"
+  ]
+ },
+ {
+  "id": "q077",
+  "type": "known",
+  "text": "stop pests eating my salad seedlings",
+  "relevant": [
+   "n077"
+  ]
+ },
+ {
+  "id": "q078",
+  "type": "known",
+  "text": "heap smells bad and isn't rotting properly",
+  "relevant": [
+   "n078"
+  ]
+ },
+ {
+  "id": "q079",
+  "type": "known",
+  "text": "brown spots killed the whole crop in august",
+  "relevant": [
+   "n079"
+  ]
+ },
+ {
+  "id": "q080",
+  "type": "known",
+  "text": "things to buy for planting in march",
+  "relevant": [
+   "n080"
+  ]
+ },
+ {
+  "id": "q081",
+  "type": "known",
+  "text": "child locked up as punishment by her aunt",
+  "relevant": [
+   "n081"
+  ]
+ },
+ {
+  "id": "q082",
+  "type": "known",
+  "text": "weather as a symbol of the slow courts",
+  "relevant": [
+   "n082"
+  ]
+ },
+ {
+  "id": "q083",
+  "type": "known",
+  "text": "clever woman weds a dull old scholar",
+  "relevant": [
+   "n083"
+  ]
+ },
+ {
+  "id": "q084",
+  "type": "known",
+  "text": "scandalous thrillers people read in instalments",
+  "relevant": [
+   "n084"
+  ]
+ },
+ {
+  "id": "q085",
+  "type": "known",
+  "text": "stuck between servant and family in the house",
+  "relevant": [
+   "n085"
+  ]
+ },
+ {
+  "id": "q086",
+  "type": "known",
+  "text": "why the monarchy ran out of money",
+  "relevant": [
+   "n086"
+  ]
+ },
+ {
+  "id": "q087",
+  "type": "known",
+  "text": "was the mass guillotining planned or panic",
+  "relevant": [
+   "n087"
+  ]
+ },
+ {
+  "id": "q088",
+  "type": "known",
+  "text": "provincial lawyer who went from mercy to killing",
+  "relevant": [
+   "n088"
+  ]
+ },
+ {
+  "id": "q089",
+  "type": "known",
+  "text": "market sellers dragged the king to the capital",
+  "relevant": [
+   "n089"
+  ]
+ },
+ {
+  "id": "q090",
+  "type": "known",
+  "text": "ten day weeks and renamed months",
+  "relevant": [
+   "n090"
+  ]
+ },
+ {
+  "id": "q091",
+  "type": "known",
+  "text": "starting my placement and meeting the team",
+  "relevant": [
+   "n091"
+  ]
+ },
+ {
+  "id": "q092",
+  "type": "known",
+  "text": "writing a record for everything in the boxes",
+  "relevant": [
+   "n092"
+  ]
+ },
+ {
+  "id": "q093",
+  "type": "known",
+  "text": "how to move old fabric without damage",
+  "relevant": [
+   "n093"
+  ]
+ },
+ {
+  "id": "q094",
+  "type": "known",
+  "text": "sixty words to explain an object to visitors",
+  "relevant": [
+   "n094"
+  ]
+ },
+ {
+  "id": "q095",
+  "type": "known",
+  "text": "debate over returning looted african art",
+  "relevant": [
+   "n095"
+  ]
+ },
+ {
+  "id": "q096",
+  "type": "known",
+  "text": "poor father and son search for stolen bike",
+  "relevant": [
+   "n096"
+  ]
+ },
+ {
+  "id": "q097",
+  "type": "known",
+  "text": "detective obsessed with remaking a woman",
+  "relevant": [
+   "n097"
+  ]
+ },
+ {
+  "id": "q098",
+  "type": "known",
+  "text": "choosing what to show after christmas",
+  "relevant": [
+   "n098"
+  ]
+ },
+ {
+  "id": "q099",
+  "type": "known",
+  "text": "hearing the original actors voices while reading",
+  "relevant": [
+   "n099"
+  ]
+ },
+ {
+  "id": "q100",
+  "type": "known",
+  "text": "singer wanders paris waiting for test results",
+  "relevant": [
+   "n100"
+  ]
+ },
+ {
+  "id": "q101",
+  "type": "known",
+  "text": "which past tense do I use",
+  "relevant": [
+   "n101"
+  ]
+ },
+ {
+  "id": "q102",
+  "type": "known",
+  "text": "why I started and how lessons are going",
+  "relevant": [
+   "n102"
+  ]
+ },
+ {
+  "id": "q103",
+  "type": "known",
+  "text": "words that look english but mean something else",
+  "relevant": [
+   "n103"
+  ]
+ },
+ {
+  "id": "q104",
+  "type": "known",
+  "text": "coffee chats swapping half an hour each",
+  "relevant": [
+   "n104"
+  ]
+ },
+ {
+  "id": "q105",
+  "type": "known",
+  "text": "translating my grandmothers old family post",
+  "relevant": [
+   "n105"
+  ]
+ },
+ {
+  "id": "q106",
+  "type": "known",
+  "text": "calm funeral mass we sing in november",
+  "relevant": [
+   "n106"
+  ]
+ },
+ {
+  "id": "q107",
+  "type": "known",
+  "text": "exercises for my voice before singing",
+  "relevant": [
+   "n107"
+  ]
+ },
+ {
+  "id": "q108",
+  "type": "known",
+  "text": "conductor said the altos were flat again",
+  "relevant": [
+   "n108"
+  ]
+ },
+ {
+  "id": "q109",
+  "type": "known",
+  "text": "what to wear and when to arrive singing",
+  "relevant": [
+   "n109"
+  ]
+ },
+ {
+  "id": "q110",
+  "type": "known",
+  "text": "scared of performing alone in front of people",
+  "relevant": [
+   "n110"
+  ]
+ },
+ {
+  "id": "q111",
+  "type": "known",
+  "text": "classmates said to cut the last verse",
+  "relevant": [
+   "n111"
+  ]
+ },
+ {
+  "id": "q112",
+  "type": "known",
+  "text": "strict form with two repeating lines",
+  "relevant": [
+   "n112"
+  ]
+ },
+ {
+  "id": "q113",
+  "type": "known",
+  "text": "fiction about someone who keeps forgotten umbrellas",
+  "relevant": [
+   "n113"
+  ]
+ },
+ {
+  "id": "q114",
+  "type": "known",
+  "text": "funny things strangers said on the bus",
+  "relevant": [
+   "n114"
+  ]
+ },
+ {
+  "id": "q115",
+  "type": "known",
+  "text": "handwritten three sheets as soon as I wake",
+  "relevant": [
+   "n115"
+  ]
+ },
+ {
+  "id": "q116",
+  "type": "known",
+  "text": "how to do refunds and gift cards",
+  "relevant": [
+   "n116"
+  ]
+ },
+ {
+  "id": "q117",
+  "type": "known",
+  "text": "spooky arrangement to tempt people in from street",
+  "relevant": [
+   "n117"
+  ]
+ },
+ {
+  "id": "q118",
+  "type": "known",
+  "text": "odd requests from shoppers looking for a title",
+  "relevant": [
+   "n118"
+  ]
+ },
+ {
+  "id": "q119",
+  "type": "known",
+  "text": "counting everything on the shelves overnight",
+  "relevant": [
+   "n119"
+  ]
+ },
+ {
+  "id": "q120",
+  "type": "known",
+  "text": "asking my manager for fewer hours in january",
+  "relevant": [
+   "n120"
+  ]
+ },
+ {
+  "id": "q201",
+  "type": "topical",
+  "text": "operating systems coursework",
+  "relevant": [
+   "n001",
+   "n002",
+   "n003",
+   "n004",
+   "n005"
+  ]
+ },
+ {
+  "id": "q202",
+  "type": "topical",
+  "text": "everything from the kernel practicals",
+  "relevant": [
+   "n001",
+   "n002",
+   "n003",
+   "n004",
+   "n005"
+  ]
+ },
+ {
+  "id": "q203",
+  "type": "topical",
+  "text": "notes from the class on training models",
+  "relevant": [
+   "n006",
+   "n007",
+   "n008",
+   "n009",
+   "n010"
+  ]
+ },
+ {
+  "id": "q204",
+  "type": "topical",
+  "text": "stuff about neural nets and overfitting",
+  "relevant": [
+   "n006",
+   "n007",
+   "n008",
+   "n009",
+   "n010"
+  ]
+ },
+ {
+  "id": "q205",
+  "type": "topical",
+  "text": "my japan trip",
+  "relevant": [
+   "n011",
+   "n012",
+   "n013",
+   "n014",
+   "n015"
+  ]
+ },
+ {
+  "id": "q206",
+  "type": "topical",
+  "text": "holiday in tokyo and kyoto",
+  "relevant": [
+   "n011",
+   "n012",
+   "n013",
+   "n014",
+   "n015"
+  ]
+ },
+ {
+  "id": "q207",
+  "type": "topical",
+  "text": "working out and getting stronger",
+  "relevant": [
+   "n016",
+   "n017",
+   "n018",
+   "n019",
+   "n020"
+  ]
+ },
+ {
+  "id": "q208",
+  "type": "topical",
+  "text": "exercise plans and injuries",
+  "relevant": [
+   "n016",
+   "n017",
+   "n018",
+   "n019",
+   "n020"
+  ]
+ },
+ {
+  "id": "q209",
+  "type": "topical",
+  "text": "the website we are building as a team",
+  "relevant": [
+   "n021",
+   "n022",
+   "n023",
+   "n024",
+   "n025"
+  ]
+ },
+ {
+  "id": "q210",
+  "type": "topical",
+  "text": "bugs in our group project frontend",
+  "relevant": [
+   "n021",
+   "n022",
+   "n023",
+   "n024",
+   "n025"
+  ]
+ },
+ {
+  "id": "q211",
+  "type": "topical",
+  "text": "getting ready for job interviews",
+  "relevant": [
+   "n026",
+   "n027",
+   "n028",
+   "n029",
+   "n030"
+  ]
+ },
+ {
+  "id": "q212",
+  "type": "topical",
+  "text": "coding questions practice",
+  "relevant": [
+   "n026",
+   "n027",
+   "n028",
+   "n029",
+   "n030"
+  ]
+ },
+ {
+  "id": "q213",
+  "type": "topical",
+  "text": "recipes I have tried",
+  "relevant": [
+   "n014",
+   "n019",
+   "n031",
+   "n032",
+   "n033",
+   "n034",
+   "n035"
+  ]
+ },
+ {
+  "id": "q214",
+  "type": "topical",
+  "text": "cheap meals to make at home",
+  "relevant": [
+   "n014",
+   "n019",
+   "n031",
+   "n032",
+   "n033",
+   "n034",
+   "n035"
+  ]
+ },
+ {
+  "id": "q215",
+  "type": "topical",
+  "text": "problems with the place I rent",
+  "relevant": [
+   "n036",
+   "n037",
+   "n038",
+   "n039",
+   "n040"
+  ]
+ },
+ {
+  "id": "q216",
+  "type": "topical",
+  "text": "living with housemates",
+  "relevant": [
+   "n036",
+   "n037",
+   "n038",
+   "n039",
+   "n040"
+  ]
+ },
+ {
+  "id": "q217",
+  "type": "topical",
+  "text": "progress on my dissertation",
+  "relevant": [
+   "n041",
+   "n042",
+   "n043",
+   "n044",
+   "n045",
+   "n054"
+  ]
+ },
+ {
+  "id": "q218",
+  "type": "topical",
+  "text": "feedback from my supervisor on chapters",
+  "relevant": [
+   "n041",
+   "n042",
+   "n043",
+   "n044",
+   "n045",
+   "n054"
+  ]
+ },
+ {
+  "id": "q219",
+  "type": "topical",
+  "text": "counting birds at the marsh",
+  "relevant": [
+   "n046",
+   "n047",
+   "n048",
+   "n049",
+   "n050",
+   "n065"
+  ]
+ },
+ {
+  "id": "q220",
+  "type": "topical",
+  "text": "trips to the study site",
+  "relevant": [
+   "n046",
+   "n047",
+   "n048",
+   "n049",
+   "n050",
+   "n065"
+  ]
+ },
+ {
+  "id": "q221",
+  "type": "topical",
+  "text": "which model to fit to the count data",
+  "relevant": [
+   "n051",
+   "n052",
+   "n053",
+   "n054",
+   "n055"
+  ]
+ },
+ {
+  "id": "q222",
+  "type": "topical",
+  "text": "trouble with my regression results",
+  "relevant": [
+   "n051",
+   "n052",
+   "n053",
+   "n054",
+   "n055"
+  ]
+ },
+ {
+  "id": "q223",
+  "type": "topical",
+  "text": "papers we discussed with the lab",
+  "relevant": [
+   "n056",
+   "n057",
+   "n058",
+   "n059",
+   "n060"
+  ]
+ },
+ {
+  "id": "q224",
+  "type": "topical",
+  "text": "journal club notes",
+  "relevant": [
+   "n056",
+   "n057",
+   "n058",
+   "n059",
+   "n060"
+  ]
+ },
+ {
+  "id": "q225",
+  "type": "topical",
+  "text": "undergraduates I teach",
+  "relevant": [
+   "n061",
+   "n062",
+   "n063",
+   "n064",
+   "n065"
+  ]
+ },
+ {
+  "id": "q226",
+  "type": "topical",
+  "text": "marking and running seminars",
+  "relevant": [
+   "n061",
+   "n062",
+   "n063",
+   "n064",
+   "n065"
+  ]
+ },
+ {
+  "id": "q227",
+  "type": "topical",
+  "text": "presenting my work at a meeting",
+  "relevant": [
+   "n066",
+   "n067",
+   "n068",
+   "n069",
+   "n070"
+  ]
+ },
+ {
+  "id": "q228",
+  "type": "topical",
+  "text": "academic travel and networking",
+  "relevant": [
+   "n066",
+   "n067",
+   "n068",
+   "n069",
+   "n070"
+  ]
+ },
+ {
+  "id": "q229",
+  "type": "topical",
+  "text": "applying for research money",
+  "relevant": [
+   "n071",
+   "n072",
+   "n073",
+   "n074",
+   "n075"
+  ]
+ },
+ {
+  "id": "q230",
+  "type": "topical",
+  "text": "budget and funding proposals",
+  "relevant": [
+   "n071",
+   "n072",
+   "n073",
+   "n074",
+   "n075"
+  ]
+ },
+ {
+  "id": "q231",
+  "type": "topical",
+  "text": "growing vegetables",
+  "relevant": [
+   "n076",
+   "n077",
+   "n078",
+   "n079",
+   "n080"
+  ]
+ },
+ {
+  "id": "q232",
+  "type": "topical",
+  "text": "jobs to do on my plot",
+  "relevant": [
+   "n076",
+   "n077",
+   "n078",
+   "n079",
+   "n080"
+  ]
+ },
+ {
+  "id": "q233",
+  "type": "topical",
+  "text": "nineteenth century fiction module",
+  "relevant": [
+   "n081",
+   "n082",
+   "n083",
+   "n084",
+   "n085"
+  ]
+ },
+ {
+  "id": "q234",
+  "type": "topical",
+  "text": "books by dickens and the brontes",
+  "relevant": [
+   "n081",
+   "n082",
+   "n083",
+   "n084",
+   "n085"
+  ]
+ },
+ {
+  "id": "q235",
+  "type": "topical",
+  "text": "essay on france in the 1790s",
+  "relevant": [
+   "n086",
+   "n087",
+   "n088",
+   "n089",
+   "n090"
+  ]
+ },
+ {
+  "id": "q236",
+  "type": "topical",
+  "text": "robespierre and the terror",
+  "relevant": [
+   "n086",
+   "n087",
+   "n088",
+   "n089",
+   "n090"
+  ]
+ },
+ {
+  "id": "q237",
+  "type": "topical",
+  "text": "my placement at the museum",
+  "relevant": [
+   "n091",
+   "n092",
+   "n093",
+   "n094",
+   "n095"
+  ]
+ },
+ {
+  "id": "q238",
+  "type": "topical",
+  "text": "cataloguing old objects",
+  "relevant": [
+   "n091",
+   "n092",
+   "n093",
+   "n094",
+   "n095"
+  ]
+ },
+ {
+  "id": "q239",
+  "type": "topical",
+  "text": "movies we screened this term",
+  "relevant": [
+   "n096",
+   "n097",
+   "n098",
+   "n099",
+   "n100"
+  ]
+ },
+ {
+  "id": "q240",
+  "type": "topical",
+  "text": "film society evenings",
+  "relevant": [
+   "n096",
+   "n097",
+   "n098",
+   "n099",
+   "n100"
+  ]
+ },
+ {
+  "id": "q241",
+  "type": "topical",
+  "text": "learning a new language",
+  "relevant": [
+   "n101",
+   "n102",
+   "n103",
+   "n104",
+   "n105"
+  ]
+ },
+ {
+  "id": "q242",
+  "type": "topical",
+  "text": "grammar and vocabulary practice",
+  "relevant": [
+   "n101",
+   "n102",
+   "n103",
+   "n104",
+   "n105"
+  ]
+ },
+ {
+  "id": "q243",
+  "type": "topical",
+  "text": "singing with the group",
+  "relevant": [
+   "n106",
+   "n107",
+   "n108",
+   "n109",
+   "n110"
+  ]
+ },
+ {
+  "id": "q244",
+  "type": "topical",
+  "text": "rehearsals before the concert",
+  "relevant": [
+   "n106",
+   "n107",
+   "n108",
+   "n109",
+   "n110"
+  ]
+ },
+ {
+  "id": "q245",
+  "type": "topical",
+  "text": "poems and stories I am drafting",
+  "relevant": [
+   "n094",
+   "n105",
+   "n111",
+   "n112",
+   "n113",
+   "n114",
+   "n115"
+  ]
+ },
+ {
+  "id": "q246",
+  "type": "topical",
+  "text": "writing workshop comments",
+  "relevant": [
+   "n094",
+   "n105",
+   "n111",
+   "n112",
+   "n113",
+   "n114",
+   "n115"
+  ]
+ },
+ {
+  "id": "q247",
+  "type": "topical",
+  "text": "shifts at the shop",
+  "relevant": [
+   "n116",
+   "n117",
+   "n118",
+   "n119",
+   "n120"
+  ]
+ },
+ {
+  "id": "q248",
+  "type": "topical",
+  "text": "my part time work selling books",
+  "relevant": [
+   "n116",
+   "n117",
+   "n118",
+   "n119",
+   "n120"
+  ]
+ }
+]

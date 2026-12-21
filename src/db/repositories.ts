@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { slugify } from '../lib/text';
 import { db, type Setting } from './schema';
+import { buildSeedRows, fetchCorpus } from './seed';
 
 export function newId(): ID {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -107,7 +108,8 @@ export async function deleteTag(id: ID): Promise<void> {
   await db.transaction('rw', [db.tags, db.noteTags, db.rejections], async () => {
     await db.tags.delete(id);
     await db.noteTags.where('tagId').equals(id).delete();
-    await db.rejections.where('tagId').equals(id).delete();
+    // rejections has no tagId index (only [noteId+tagId]), so scan the table.
+    await db.rejections.filter((row) => row.tagId === id).delete();
   });
 }
 
@@ -221,10 +223,23 @@ export interface ExportBundle {
   rejections: Rejection[];
   dismissals: { key: string }[];
   settings: Setting[];
+  events?: AppEvent[];                         // absent in older backups
+}
+
+/** JSON has no typed arrays: write vectors as plain number arrays. */
+function encodeVectors(_key: string, value: unknown): unknown {
+  return value instanceof Float32Array ? Array.from(value) : value;
+}
+
+/** Restore a vector; older backups hold it as an {"0": x, "1": y} object. */
+function toVector(value: unknown): Float32Array | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const numbers = Array.isArray(value) ? value : Object.values(value);
+  return numbers.length ? Float32Array.from(numbers as number[]) : undefined;
 }
 
 export async function exportAll(): Promise<string> {
-  const [notes, chunks, tags, noteTags, noteLinks, rejections, dismissals, settings] =
+  const [notes, chunks, tags, noteTags, noteLinks, rejections, dismissals, settings, events] =
     await Promise.all([
       db.notes.toArray(),
       db.chunks.toArray(),
@@ -234,6 +249,7 @@ export async function exportAll(): Promise<string> {
       db.rejections.toArray(),
       db.dismissals.toArray(),
       db.settings.toArray(),
+      db.events.toArray(),
     ]);
   const bundle: ExportBundle = {
     version: 1,
@@ -246,18 +262,30 @@ export async function exportAll(): Promise<string> {
     rejections,
     dismissals,
     settings,
+    events,
   };
-  return JSON.stringify(bundle);
+  return JSON.stringify(bundle, encodeVectors);
 }
 
 export async function importAll(json: string): Promise<void> {
   const bundle = JSON.parse(json) as Partial<ExportBundle>;
   if (!bundle || !Array.isArray(bundle.notes)) throw new Error('Invalid backup file');
+  const notes = bundle.notes.map((note) => ({ ...note, embedding: toVector(note.embedding) }));
+  // A chunk without a usable vector is dropped; reindexing recreates it.
+  const chunks = (bundle.chunks ?? []).flatMap((chunk) => {
+    const embedding = toVector(chunk.embedding);
+    return embedding ? [{ ...chunk, embedding }] : [];
+  });
+  const tags = (bundle.tags ?? []).map((tag) => ({
+    ...tag,
+    centroid: toVector(tag.centroid),
+    nameEmbedding: toVector(tag.nameEmbedding),
+  }));
   await db.transaction(
     'rw',
     [
       db.notes, db.chunks, db.tags, db.noteTags, db.noteLinks,
-      db.rejections, db.dismissals, db.settings,
+      db.rejections, db.dismissals, db.settings, db.events,
     ],
     async () => {
       await Promise.all([
@@ -265,140 +293,39 @@ export async function importAll(json: string): Promise<void> {
         db.noteLinks.clear(), db.rejections.clear(), db.dismissals.clear(),
         db.settings.clear(),
       ]);
-      await db.notes.bulkPut(bundle.notes ?? []);
-      await db.chunks.bulkPut(bundle.chunks ?? []);
-      await db.tags.bulkPut(bundle.tags ?? []);
+      await db.notes.bulkPut(notes);
+      await db.chunks.bulkPut(chunks);
+      await db.tags.bulkPut(tags);
       await db.noteTags.bulkPut(bundle.noteTags ?? []);
       await db.noteLinks.bulkPut(bundle.noteLinks ?? []);
       await db.rejections.bulkPut(bundle.rejections ?? []);
       await db.dismissals.bulkPut(bundle.dismissals ?? []);
       await db.settings.bulkPut(bundle.settings ?? []);
+      if (bundle.events) {
+        await db.events.clear();
+        await db.events.bulkPut(bundle.events);
+      }
     },
   );
 }
 
 /* --------------------------------------------------------- sample workspace */
 
-type SampleNote = {
-  id: string;
-  title: string;
-  body: string;
-  tags: string[];
-  createdAt?: number;
-};
-
-const SAMPLE_NOTES: SampleNote[] = [
-  {
-    id: 'sample-deadlock',
-    title: 'OS lab — deadlock',
-    tags: ['os-lab', 'deadlock'],
-    body: `Deadlock happens when threads waiting on each other each hold a resource the other needs. In the OS lab we built a tiny resource allocator and drew the wait-for graph by hand. Four conditions: mutual exclusion, hold and wait, no preemption, circular wait. Break any one and the cycle cannot form. Banker's algorithm checks whether a grant keeps the system in a safe state before it gives a resource away. I keep mixing up the safe sequence and the actual allocation order, so I wrote both in the margin of the handout. The demo with two threads and two locks was the clearest: T1 holds A and wants B, T2 holds B and wants A. Nothing moves until someone backs off.`,
-  },
-  {
-    id: 'sample-banker',
-    title: "Banker's algorithm notes",
-    tags: ['os-lab'],
-    body: `Assignment 3 is about the banker's algorithm. Need, allocation and available are three matrices and the safety check loops until it finds a process whose need fits the work vector. If no such process exists we are unsafe. I sketched a worked example with five processes and three resource types; the tricky bit is updating work after a process finishes. The lecture also covered deadlock avoidance versus detection, and why we usually just reboot in practice. Related to the deadlock lab note from last week.`,
-  },
-  {
-    id: 'sample-scheduling',
-    title: 'CPU scheduling cheat sheet',
-    tags: ['os-lab'],
-    body: `FCFS is easy but convoy effect is brutal. SJF is optimal for average waiting time if you know the burst lengths, which you never do. Round robin with a small quantum looks like FCFS; too small and context switches eat the CPU. The lab compared two scheduling algorithms on a trace of ten processes and I still think our priority scheduler starved the low-priority jobs. Need to mention aging as the fix in the writeup tomorrow.`,
-  },
-  {
-    id: 'sample-japan-1',
-    title: 'Japan trip — itinerary',
-    tags: ['japan-trip', 'travel'],
-    body: `Two weeks in Japan in April. Tokyo for four days, then the night train to Kyoto, a slow day in Nara with the deer, and finally Osaka for the food. The JR pass paid off only because of the Kyoto leg. I want to keep this vague note so I can find the whole trip later: flights, the little ryokan we booked, the rain on the second day, and the ramen place near the station whose name I never managed to write down.`,
-  },
-  {
-    id: 'sample-japan-2',
-    title: 'Kyoto temple list',
-    tags: ['japan-trip'],
-    body: `Saved from a half-remembered conversation about the trip: Fushimi Inari early in the morning before the crowds, Kiyomizu-dera in the afternoon, and the bamboo grove if we have time. The ryokan owner said the temple in Arashiyama is better at sunset. This is part of the same Japan trip as the itinerary note; keep the luggage at the station locker and walk.`,
-  },
-  {
-    id: 'sample-japan-3',
-    title: 'Japan food memories',
-    tags: ['japan-trip', 'travel'],
-    body: `The best meal of the trip was a tiny counter place in Osaka, maybe eight seats, with the chef making okonomiyaki in front of us. Also the convenience store egg sandwiches are unreasonably good. For the whole trip theme: Kyoto was quiet, Tokyo was loud, Nara had the deer, and I lost my umbrella somewhere on the train. Next time pack a folding one.`,
-  },
-  {
-    id: 'sample-ml-1',
-    title: 'ML course — lecture 4',
-    tags: ['machine-learning', 'ml'],
-    body: `Gradient descent notes from lecture four. Learning rate too large and the loss bounces; too small and nothing happens for an hour. We implemented a linear regression from scratch with numpy before being allowed to use sklearn. The tutorial asked why mean squared error is differentiable and nobody could answer. I wrote a half sentence about the chain rule and then got distracted by the person behind me asking about the deadline.`,
-  },
-  {
-    id: 'sample-ml-2',
-    title: 'ML flashcards',
-    tags: ['ml'],
-    body: `Quick recall sheet: precision versus recall, why we split data three ways, what overfitting looks like on a learning curve. The ml and machine-learning tags are a mess — this note uses the short one, lecture notes use the long one. Should merge them eventually. Bias variance tradeoff example with the polynomial degree plot from the course.`,
-  },
-  {
-    id: 'sample-tableau-1',
-    title: 'Tableau COVID story draft',
-    tags: [],
-    body: `Started a Tableau story about the first wave of COVID numbers. Three sheets: cases by week, deaths by age band, and a map that is honestly too busy. The point I want to make is that the second chart tells a very different story from the first. Need to find the dataset again and recheck the dates before anyone sees this.`,
-  },
-  {
-    id: 'sample-tableau-2',
-    title: 'Tableau story colour notes',
-    tags: [],
-    body: `For the Tableau COVID story, keep one accent colour and use a grey ramp for everything else. The map is unreadable with eight categorical colours, so cut it to four buckets. Tooltips should say the week and the value, not just the raw number. Remember the legend is not the only place the meaning should live.`,
-  },
-];
-
-/** Idempotent: adds a small, self-contained demo workspace without deleting user notes. */
+/**
+ * Adds the seed corpus as a demo workspace. Safe to repeat: notes that already
+ * exist are left as they are, and the user's own notes are never touched.
+ */
 export async function loadSampleWorkspace(): Promise<Note[]> {
-  const now = Date.now();
-  const notes: Note[] = [];
-  const tags: Tag[] = [];
-  const noteTags: NoteTag[] = [];
-  const tagIds = new Map<string, ID>();
-
-  for (const name of ['os-lab', 'deadlock', 'japan-trip', 'travel', 'machine-learning', 'ml']) {
-    const id = `sample-tag-${slugify(name)}`;
-    tagIds.set(name, id);
-    tags.push({
-      id,
-      name: slugify(name),
-      parentId: null,
-      origin: 'user',
-      createdAt: now,
-    });
-  }
-
-  SAMPLE_NOTES.forEach((sample, i) => {
-    notes.push({
-      id: sample.id,
-      title: sample.title,
-      body: sample.body,
-      createdAt: sample.createdAt ?? now - (SAMPLE_NOTES.length - i) * 86_400_000,
-      updatedAt: now - (SAMPLE_NOTES.length - i) * 86_400_000,
-    });
-    for (const name of sample.tags) {
-      const tagId = tagIds.get(name);
-      if (tagId) {
-        noteTags.push({
-          noteId: sample.id,
-          tagId,
-          createdAt: now,
-          source: 'manual',
-        });
-      }
-    }
+  const corpus = await fetchCorpus();
+  return db.transaction('rw', [db.notes, db.tags, db.noteTags], async () => {
+    const [noteIds, existingTags] = await Promise.all([
+      db.notes.toCollection().primaryKeys(),
+      db.tags.toArray(),
+    ]);
+    const rows = buildSeedRows(corpus, new Set(noteIds), existingTags, Date.now());
+    await db.tags.bulkAdd(rows.tags);
+    await db.notes.bulkAdd(rows.notes);
+    await db.noteTags.bulkPut(rows.noteTags);
+    return rows.notes;
   });
-
-  await db.transaction(
-    'rw',
-    [db.notes, db.tags, db.noteTags],
-    async () => {
-      await db.tags.bulkPut(tags);
-      await db.notes.bulkPut(notes);
-      await db.noteTags.bulkPut(noteTags);
-    },
-  );
-  return notes;
 }

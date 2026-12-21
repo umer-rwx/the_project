@@ -1,14 +1,13 @@
 import type { ID } from '../types';
 
-/** Fraction of the top k ranked results that are relevant. */
+/** Relevant results in the top k, divided by k (missing results count as misses). */
 export const precisionAtK = (
   ranked: ID[],
   relevant: Set<ID>,
   k: number,
 ): number => {
-  const top = ranked.slice(0, k);
-  if (top.length === 0) return 0;
-  return top.filter((id) => relevant.has(id)).length / top.length;
+  if (k <= 0) return 0;
+  return ranked.slice(0, k).filter((id) => relevant.has(id)).length / k;
 };
 
 /** Reciprocal rank of the first relevant result (0 when there is none). */

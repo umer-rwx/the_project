@@ -1,4 +1,7 @@
 import { env, pipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
+// The copy transformers.js itself installs, so the two versions always match.
+import ortFactoryUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { CFG } from '../config';
 import { normalise } from './vectors';
 
@@ -41,6 +44,8 @@ function formatError(error: unknown): string {
 // Single WASM thread keeps the app working without cross-origin-isolation headers.
 if (env.backends.onnx.wasm) {
   env.backends.onnx.wasm.numThreads = 1;
+  // Without this the runtime is fetched from a CDN, which breaks offline use.
+  env.backends.onnx.wasm.wasmPaths = { mjs: ortFactoryUrl, wasm: ortWasmUrl };
 }
 env.allowLocalModels = true;
 env.localModelPath = localModelPath;
@@ -48,6 +53,8 @@ env.allowRemoteModels = false;
 // Local models are served from public/models/; bypassing Cache API avoids replaying
 // a poisoned SPA HTML fallback (<!doctype html>) stored under transformers-cache.
 env.useBrowserCache = false;
+// The service worker already stores the runtime.
+env.useWasmCache = false;
 env.fetch = async (input, init) => {
   if (!isLocalModelRequest(input)) {
     return defaultFetch(input, init);
