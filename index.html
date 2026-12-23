@@ -19,6 +19,8 @@
         const root = document.documentElement
         const dark = a?.theme === 'Dark' || (a?.theme !== 'Light' && matchMedia('(prefers-color-scheme: dark)').matches)
         root.classList.toggle('dark', dark)
+        if (a?.palette === 'Modus') root.dataset.palette = 'Modus'
+        if (['Serif', 'Sans', 'Mono'].includes(a?.font)) root.dataset.editor = a.font
         if ([87.5, 100, 112.5, 125, 150].includes(a?.scale)) root.style.setProperty('--text-scale', a.scale + '%')
       })()
     </script>

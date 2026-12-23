@@ -6,10 +6,10 @@ afterEach(() => {
   vi.resetModules()
 })
 
-it('retains the editorial defaults for old installations', () => {
+it('retains the defaults for old installations', () => {
   expect(validateAppearance(undefined)).toEqual({
-    scale: 100, theme: 'System', density: 'Comfortable', contrast: 'Standard',
-    font: 'Serif', width: 'Medium', spacing: 1.6, motion: 'System',
+    scale: 100, theme: 'System', palette: 'Classic', density: 'Comfortable', contrast: 'Standard',
+    font: 'Sans', width: 'Medium', spacing: 1.6, motion: 'System',
     largeTargets: false, labelSize: 100, labels: true,
   })
 })

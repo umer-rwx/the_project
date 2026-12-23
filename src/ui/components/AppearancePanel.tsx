@@ -9,6 +9,7 @@ type Option = Exclude<Key, 'labels' | 'largeTargets' | 'labelSize'>
 
 const copy: Record<Key, [string, string]> = {
   theme: ['Theme', 'System follows your device colours.'],
+  palette: ['Palette', 'Modus uses the Modus Operandi and Vivendi colours.'],
   scale: ['Interface text size', 'Scale the entire workspace.'],
   density: ['Interface density', 'Adjust space between rows and controls.'],
   font: ['Editor font', 'Use Source Serif 4, IBM Plex Sans or system mono.'],
@@ -79,6 +80,7 @@ export function AppearancePanel() {
       <section>
         <h3>Interface</h3>
         <Choice field="theme" change={change} />
+        <Choice field="palette" change={change} />
         <Choice field="scale" change={change} />
         <Choice field="density" change={change} />
       </section>

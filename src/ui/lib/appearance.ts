@@ -1,5 +1,6 @@
 export const choices = {
   theme: ['Light', 'Dark', 'System'],
+  palette: ['Classic', 'Modus'],
   scale: [87.5, 100, 112.5, 125, 150],
   density: ['Compact', 'Comfortable', 'Spacious'],
   font: ['Serif', 'Sans', 'Mono'],
@@ -16,8 +17,8 @@ export type Appearance = {
 } & { labelSize: number }
 
 export const defaults: Appearance = {
-  theme: 'System', scale: 100, density: 'Comfortable',
-  font: 'Serif', width: 'Medium', spacing: 1.6,
+  theme: 'System', palette: 'Classic', scale: 100, density: 'Comfortable',
+  font: 'Sans', width: 'Medium', spacing: 1.6,
   contrast: 'Standard', motion: 'System', largeTargets: false,
   labelSize: 100, labels: true,
 }
@@ -51,6 +52,7 @@ export function applyAppearance(root: HTMLElement, a: Appearance, dark: boolean,
   root.dataset.contrast = a.contrast
   root.dataset.density = a.density
   root.dataset.editor = a.font
+  root.dataset.palette = a.palette
   root.dataset.targets = a.largeTargets ? 'large' : 'normal'
   const style = root.style
   style.setProperty('--text-scale', a.scale + '%')
