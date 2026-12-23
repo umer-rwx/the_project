@@ -5,6 +5,7 @@ import type { SearchMode } from '@/engine/api'
 
 /** The small slice of UI state that is shared by the shell, palette and settings. */
 type Preferences = {
+  notesView: 'Compact' | 'Detailed'
   appearance: Appearance
   mode: SearchMode
   autoTag: boolean
@@ -12,6 +13,7 @@ type Preferences = {
 }
 
 interface UiState extends Preferences {
+  setNotesView: (view: Preferences['notesView']) => void
   setAppearance: (patch: Partial<Appearance>) => void
   resetAppearance: () => void
   paletteOpen: boolean
@@ -27,6 +29,8 @@ interface UiState extends Preferences {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
+      notesView: 'Compact',
+      setNotesView: notesView => set({ notesView }),
       appearance: defaults,
       setAppearance: patch => set(state => ({ appearance: { ...state.appearance, ...patch } })),
       resetAppearance: () => set({ appearance: defaults }),
@@ -66,10 +70,12 @@ export const useUiStore = create<UiState>()(
           mode: prefs?.mode === 'keyword' || prefs?.mode === 'semantic' || prefs?.mode === 'hybrid' ? prefs.mode : current.mode,
           autoTag: prefs?.autoTag === true,
           debug: prefs?.debug === true,
+          notesView: prefs?.notesView === 'Detailed' ? 'Detailed' : 'Compact',
           appearance: validateAppearance(prefs?.appearance),
         }
       },
       partialize: (state): Preferences => ({
+        notesView: state.notesView,
         appearance: state.appearance,
         mode: state.mode,
         autoTag: state.autoTag,

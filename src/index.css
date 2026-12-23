@@ -255,7 +255,16 @@
 }
 
 .document [data-slot="badge"] { font-size: .8125rem; }
-.note-row { padding-block: var(--row-padding); }
+.note-row {
+  font: 400 .875rem/1.4 var(--ui);
+  padding-block: var(--row-padding);
+}
+.note-row-compact {
+  min-height: max(var(--row-h), var(--target));
+  padding-block: calc(var(--row-padding) * .4);
+}
+.note-row[aria-current="page"] { font-weight: 500; }
+.note-row[aria-current="page"]:hover { background-color: var(--accent); }
 .note-row [data-slot="badge"] { background: transparent; padding: 0; font-weight: 400; }
 .mode-tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
 .mode-tabs button {

@@ -1,8 +1,9 @@
 import { EditorRoute } from './EditorRoute'
-import { useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ScrollArea } from 'radix-ui'
-import { FileText, Loader2, Plus, Notebook } from 'lucide-react'
+import { useUiStore } from '../store'
+import { DropdownMenu, ScrollArea } from 'radix-ui'
+import { Check, FileText, List, ListCollapse, Loader2, Plus, Notebook } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNoteTags, useNotes } from '@/db/hooks'
 import type { Note } from '@/types'
@@ -13,38 +14,96 @@ import type { LoadProgress } from '../lib/actions'
 import { firstLine, relativeTime } from '../lib/format'
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Kbd, ProgressBar } from '../components/primitives'
 
-function NoteRow({ active, note, onSelect }: { active: boolean; note: Note; onSelect: () => void }) {
+function NoteDetails({ note }: { note: Note }) {
   const noteTags = useNoteTags(note.id)
-  const visible = (noteTags ?? []).filter((row) => row.tag).slice(0, 4)
-
+  const visible = (noteTags ?? []).filter(row => row.tag).slice(0, 4)
   return (
-    <button
-      type="button"
-      aria-current={active ? 'page' : undefined}
-      onClick={onSelect}
-      className="note-row block w-full aria-current-page:bg-accent border-b px-4 text-left hover:bg-muted"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span className="min-w-0 note-title truncate">{note.title || 'Untitled'}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {relativeTime(note.updatedAt)}
-        </span>
-      </div>
-      <p className="mt-1 truncate text-[.8125rem] text-muted-foreground">{firstLine(note.body)}</p>
-      {visible.length > 0 ? (
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
-          {visible.map((row) => (
-            <Badge key={row.tagId} variant={row.source === 'auto' ? 'dashed' : 'solid'}>
+    <>
+      <span className="mt-1 block truncate text-[.8125rem] text-muted-foreground">{firstLine(note.body)}</span>
+      {visible.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
+          {visible.map(row => (
+            <Badge key={row.tagId} variant={row.source === 'auto' ? 'dashed' : 'muted'}>
               #{row.tag?.name}
             </Badge>
           ))}
-          {(noteTags?.length ?? 0) > visible.length ? (
-            <Badge variant="muted">+{(noteTags?.length ?? 0) - visible.length}</Badge>
-          ) : null}
-        </div>
-      ) : null}
-    </button>
+          {noteTags && noteTags.length > visible.length && (
+            <Badge variant="muted">+{noteTags.length - visible.length}</Badge>
+          )}
+        </span>
+      )}
+    </>
   )
+}
+
+function NotesViewMenu() {
+  const view = useUiStore(state => state.notesView)
+  const setView = useUiStore(state => state.setNotesView)
+  const label = `Notes list view: ${view}`
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label} title={label}>
+          {view === 'Compact' ? <List /> : <ListCollapse />}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={4} collisionPadding={8}
+          className="z-50 min-w-36 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+          <DropdownMenu.RadioGroup value={view} aria-label="Notes list view"
+            onValueChange={value => setView(value === 'Detailed' ? 'Detailed' : 'Compact')}>
+            {['Compact', 'Detailed'].map(mode => (
+              <DropdownMenu.RadioItem key={mode} value={mode}
+                className="flex min-h-[max(var(--row-h),var(--target))] cursor-pointer items-center justify-between gap-3 rounded px-3 data-highlighted:bg-accent focus-visible:outline-ring">
+                {mode}
+                <DropdownMenu.ItemIndicator><Check className="size-4" /></DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+function NoteRows({ notes, activeId }: { notes: Note[]; activeId?: string }) {
+  const navigate = useNavigate()
+  const compact = useUiStore(state => state.notesView === 'Compact')
+  const [today, setToday] = useState(() => new Date())
+
+  // Use local calendar boundaries, including days with a clock change.
+  useEffect(() => {
+    const midnight = new Date().setHours(24, 0, 0, 0)
+    const timer = window.setTimeout(() => setToday(new Date()), midnight - Date.now())
+    return () => window.clearTimeout(timer)
+  }, [today])
+
+  const start = (daysAgo: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo).getTime()
+  const [day, yesterday, week] = [0, 1, 7].map(start)
+  const group = (time: number) => time >= day ? 'Today' : time >= yesterday ? 'Yesterday'
+    : time >= week ? 'Previous 7 days' : 'Earlier'
+
+  return notes.map((note, i) => {
+    const title = note.title.trim() || 'Untitled'
+    const heading = compact && group(note.updatedAt)
+    return (
+      <Fragment key={note.id}>
+        {heading && (!i || group(notes[i - 1].updatedAt) !== heading) && (
+          <h2 className="px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground">{heading}</h2>
+        )}
+        <button type="button" aria-current={activeId === note.id ? 'page' : undefined}
+          onClick={() => navigate(`/n/${note.id}`)} title={title}
+          className={cn('note-row group block w-full px-4 text-left hover:bg-muted aria-current-page:bg-accent',
+            compact && 'note-row-compact')}>
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="min-w-0 line-clamp-2 wrap-anywhere group-focus-visible:line-clamp-none">{title}</span>
+            {!compact && <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(note.updatedAt)}</span>}
+          </span>
+          {!compact && <NoteDetails note={note} />}
+        </button>
+      </Fragment>
+    )
+  })
 }
 
 function Onboarding({
@@ -130,16 +189,19 @@ export function NotesRoute() {
               {notes?.length ?? 0} {notes?.length === 1 ? 'note' : 'notes'}
             </p>
           </div>
-          <Button
-            variant="default"
-            size="icon-sm"
-            onClick={() => void create()}
-            disabled={busy}
-            aria-label="New note"
-            title="New note"
-          >
-            <Plus />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <NotesViewMenu />
+            <Button
+              variant="default"
+              size="icon-sm"
+              onClick={() => void create()}
+              disabled={busy}
+              aria-label="New note"
+              title="New note"
+            >
+              <Plus />
+            </Button>
+          </div>
         </header>
 
         <ScrollArea.Root className="min-h-0 flex-1 overflow-hidden">
@@ -152,9 +214,7 @@ export function NotesRoute() {
                   No notes yet. Create one to get started.
                 </p>
               ) : (
-                notes.map((note) => (
-                  <NoteRow active={id === note.id} key={note.id} note={note} onSelect={() => navigate(`/n/${note.id}`)} />
-                ))
+                <NoteRows notes={notes} activeId={id} />
               )}
             </div>
           </ScrollArea.Viewport>
