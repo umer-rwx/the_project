@@ -65,7 +65,7 @@ function Onboarding({
           <Notebook className="size-4" />
         </span>
         <CardTitle className="text-lg">Start your workspace</CardTitle>
-        <CardDescription>Write your first note or explore 120 linked sample notes.</CardDescription>
+        <CardDescription>Write your first note or explore the linked sample notes.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-2">

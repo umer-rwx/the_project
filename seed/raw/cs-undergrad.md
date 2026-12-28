@@ -1,266 +1,224 @@
 persona: cs-undergrad
-vocab: os-lab, deadlock, ml, machine-learning, japan-trip, travel, gym, fitness, webdev, react, interviews, leetcode, cooking, flat
-topic os-lab: operating systems coursework | everything from the kernel practicals
-topic ml-course: notes from the class on training models | stuff about neural nets and overfitting
-topic japan-trip: my japan trip | holiday in tokyo and kyoto
-topic fitness: working out and getting stronger | exercise plans and injuries
-topic web-app: the website we are building as a team | bugs in our group project frontend
-topic interview-prep: getting ready for job interviews | coding questions practice
-topic cooking: recipes I have tried | cheap meals to make at home
-topic flat: problems with the place I rent | living with housemates
+vocab: concurrency, deadlock, debugging, machine-learning, ml, web-development, react, backend, climbing, rehab, renting, budgeting, personal-finance
+topic os-lab: threads and locks in my systems lab | why my concurrent code hangs
+topic ml-course: training neural nets for class | machine learning lecture notes
+topic web-project: bugs in our group website | building the court booking app
+topic algorithms: coding interview algorithm patterns | practising data structures problems
+topic climbing: bouldering training and finger care | my indoor climbing sessions
+topic student-flat: problems with my rented flat | housemates and household bills
 
-# OS lab 3 - deadlock
-@ os-lab | os-lab, deadlock | that thing where threads wait on each other
-Two threads, two mutexes. T1 grabs A then wants B, T2 grabs B then wants A, and the whole program just hangs. No error, no crash, nothing in the log.
+# Too few forks at the round table
+@ os-lab | concurrency, deadlock | philosophers waiting forever in a circle
+Dining philosophers, five bowls, five single chopsticks. Everyone picks up the left one at the same moment and then waits for the right, which is sitting in the next person's fist. Nothing is broken, nothing crashes; the whole table simply stops. That's the textbook circular wait.
 
-The four conditions from the handout: mutual exclusion, hold and wait, no preemption, circular wait. Kill any one and it can't happen. Easiest fix in practice is always taking the mutexes in the same global order.
+Four conditions have to hold together: mutual exclusion, hold and wait, no preemption, circular wait. Break any one and the freeze cannot happen. The practical fix is boring and reliable: number the sticks and always grab the lower number first. Or put a waiter at the door so only four diners eat at once. I tried the waiter version in the lab and it passed every run. More on stuck buffers in [[Producer stalls on a full buffer]].
 
-TA said to attach gdb and do `thread apply all bt` to see who is blocked on what. Worked first time, felt like magic.
+# Producer stalls on a full buffer
+@ os-lab | concurrency, deadlock | three semaphores kept the queue stuck
+The bounded buffer lab had one producer, one consumer and a queue of size four. Three semaphores: `empty` starts at four, `full` starts at zero, and `mutex` starts at one. I wrote the producer as `wait(mutex); wait(empty); ...` and the whole thing locked up the moment the buffer filled.
 
-# Round robin vs SJF writeup
-@ os-lab | os-lab | comparing two ways of sharing processor time
-Ran both schedulers on the same trace of ten processes. SJF wins on average waiting time, as expected, but it needs to know burst lengths in advance which is basically cheating. Round robin with quantum 4 was fairer and nobody starved, but loads more context switches.
+The bug is ordering. Once the queue is full, the producer sleeps on `empty` while still holding `mutex`, so the consumer can never enter to take something out. Reverse the first two calls: reserve space first, then take the mutex. Consumer is the mirror image. Always print the current semaphore values around a hang like this; it took me twenty minutes to see it by staring at the code.
 
-Quantum of 1 was terrible, half the time went on switching. Quantum of 50 is just FCFS wearing a hat. Need a graph of turnaround time per quantum for the report, due Friday.
+# Reading a hung process in gdb
+@ os-lab | concurrency, deadlock, debugging | attach the debugger and print every stack
+When my two-thread demo froze I attached to the running process with `gdb -p` and ran `thread apply all bt`. The backtrace made the problem obvious: thread one was blocked inside `pthread_mutex_lock` on B while holding A, and thread two was doing the exact reverse. Neither had crashed, so the terminal just sat there.
 
-# Page replacement notes
-@ os-lab | | which memory block gets thrown out first
-Lecture 9, when RAM is full something has to be evicted. FIFO is simple but suffers from Belady's anomaly, i.e. adding more frames can give you MORE faults, which still feels illegal. LRU is good but tracking exact recency is expensive so real kernels approximate it with a reference bit and a clock hand going round.
+Useful extras: `info threads`, the lock owner column in newer gdb, and `/proc/<pid>/task/*/stack` if gdb is not installed. I added a tiny timeout watchdog in the lab code so a deadlock prints both thread states before aborting. The fix there was lock ordering, same lesson as [[Too few forks at the round table]].
 
-Optimal = evict the one used furthest in the future. Impossible, only useful as a benchmark. Exam question will deffo be tracing one of these by hand.
+# Condition variables and lost wakeups
+@ os-lab | concurrency | thread slept right through the signal
+A condition variable is not a signal you can catch later. It has no memory. My worker checked a queue flag, saw it empty, and called `wait`. The main thread pushed a job and called `signal` just before the worker actually went to sleep. The wakeup landed on nobody, and the worker snoozed forever.
 
-# Writing a tiny shell
-@ os-lab | os-lab | my own command line with pipes
-Lab 2. The loop is read line, split into args, fork, exec in the child, wait in the parent. Took me an hour to realise `cd` has to be builtin because a child changing directory does nothing to the parent.
+Two rules fix almost everything. First, guard the predicate with a mutex and wait in a `while (!ready) condition.wait(lock)` loop, never a single `if`. Second, change the shared predicate before signalling. If several workers could be waiting, use `broadcast` or make the signal specific to one slot. Spurious wakeups are allowed by the standard anyway, so the loop earns its keep.
 
-Pipes: create with pipe(), fork twice, dup2 the ends onto stdin and stdout, and CLOSE the unused ends in every process. I forgot one and `cat | wc` never finished because wc was still waiting for EOF. See also [[OS lab 3 - deadlock]], same flavour of hanging forever.
+# A lock-free ring buffer
+@ os-lab | | atomic indices avoid taking any mutex
+Single-producer, single-consumer queue with a fixed array and two atomic counters. The producer reads `tail`, checks it is not about to wrap into `head`, writes the slot, then publishes the new `tail` with release ordering. The consumer does the mirror with acquire ordering. No mutex, just cache misses and careful memory order.
 
-# Semaphores cheat sheet
-@ os-lab | os-lab, deadlock | producer and consumer sharing a buffer safely
-wait() decrements and maybe blocks, signal() increments and wakes someone. Binary one is nearly a lock, except anyone can signal it.
+I kept head and tail on separate cache lines after watching throughput drop when they shared one. A benchmark on my laptop gave about three times the ops of the mutex version for small messages, but that was one producer and one consumer. Multiple producers need compare-and-swap loops and a story for reclaiming memory, which is much harder. Don't reach for this until profiling says locks are the bottleneck.
 
-Bounded buffer needs three: empty = N, full = 0, mutex = 1. Order matters!! Take empty before mutex. If you do it the other way round the producer sleeps while holding the mutex and nobody can ever consume, so you get stuck like in [[OS lab 3 - deadlock]].
+# Reader-writer locks and starvation
+@ os-lab | concurrency | many readers leave the odd job waiting
+A reader-writer lock lets any number of readers in together, or one writer alone. Nice when reads dominate. The catch is fairness: if new readers keep arriving, they can walk straight past a writer that is already queued. The writer waits while the read count never reaches zero.
 
-Readers-writers is on the past paper from 2023, go over the version where writers don't starve.
+The usual fix is a turnstile queue. Once a writer arrives, later readers wait behind it, so eventually the current readers drain and the writer gets its turn. The cost is more bookkeeping and less read concurrency. On Linux, default pthread rwlocks do not promise writer preference, so check before relying on it. I wrote a test that keeps spawning readers and asserts the writer completes within two seconds.
 
-# Lecture 4: gradient descent
-@ ml-course | machine-learning | going downhill step by step to fit weights
-Idea: compute slope of the loss wrt each weight, take a small step the other way, repeat. Learning rate too big and the loss bounces around or explodes, too small and you wait forever. We plotted 0.1, 0.01 and 0.001 and only the middle one looked sane.
+# Gradient descent by hand
+@ ml-course | machine-learning, ml | following the slope downhill step by step
+Loss is a bowl and the gradient points uphill. Take the negative slope, scale it by the learning rate, subtract, repeat. We did logistic regression on paper first: derive the partial derivatives, then code one update and compare it with the library. Seeing the same weights after three epochs was strangely satisfying.
 
-Mini batches = noisy but much quicker per update, and the noise might even help escape bad spots. Momentum is like a heavy ball rolling. Must redo the derivation for logistic regression by hand bc it was in last years midterm.
+Learning rate matters a lot. On the class demo, 0.1 converged smoothly, 0.01 crawled, and 1.0 bounced between opposite walls. Mini-batches trade noisy steps for many more updates per second, and momentum smooths the zigzag. I still get the chain rule wrong on the logistic derivative if I rush, so I write each line out now before touching the keyboard.
 
-# Overfitting and regularisation
-@ ml-course | ml | memorises training data but fails on new examples
-Classic picture: training error keeps dropping, validation error goes down and then back up. That gap is the problem. The degree 15 polynomial went through every single point and was useless everywhere else.
+# When the model memorises the training set
+@ ml-course | machine-learning, ml | validation error climbs after epoch twenty
+Plot training and validation loss on the same axes and the problem is obvious. Training loss keeps sliding toward zero while validation loss bottoms out and then climbs back up. The model is memorising quirks instead of learning the pattern. A degree-15 polynomial fitted ten points perfectly and was hopeless between them.
 
-Fixes: more data, simpler model, early stopping, dropout, L2 penalty which shrinks weights. L1 pushes some to exactly zero so you get feature selection for free.
+Regularisation is the toolbox: more data, a smaller model, early stopping, dropout, weight decay. L2 shrinks weights smoothly; L1 can push some to exactly zero. My best run stopped at epoch 17 even though training had not finished. The rule from lecture stuck with me: if training accuracy is perfect, be suspicious rather than proud. The step-by-step update lives in [[Gradient descent by hand]].
 
-Lecturer's line: if your model is perfect on the training set be suspicious not happy. Linked w/ [[Lecture 4: gradient descent]] for the penalty term in the update.
+# Digit classifier coursework log
+@ ml-course | machine-learning, ml | handwritten numbers scored below target
+MNIST again, target was 97%. Logistic regression reached about 92%. A tiny two-layer network with 128 hidden units got 97.8 after ten epochs, which was enough. A small convolutional model hit 99.1 on my laptop, but the report has to justify every layer and training minute, so I kept the simpler one and explained the trade-off.
 
-# Confusion matrix, precision, recall
-@ ml-course | ml, machine-learning | why accuracy is misleading for rare cases
-If 1% of patients are sick, a model that always says healthy is 99% accurate and completely worthless. So look at the 2x2 table instead.
+The confusion matrix is mostly 4s read as 9s and 7s read as 1s. Some of the training images are barely legible to me too. I fixed the random seed, saved the worst errors as a grid, and compared the epoch curves before writing the discussion. Related to [[When the model memorises the training set]].
 
-Precision = of the ones I flagged, how many were right. Recall = of the real ones, how many did I catch. F1 is the harmonic mean. Spam filter wants high precision, cancer screening wants high recall.
+# Precision, recall and the useless 99%
+@ ml-course | machine-learning, ml | why accuracy lies on rare disease data
+If one percent of screenings are positive, a model that always says healthy is 99% accurate and helps nobody. Accuracy hides the interesting class. Write out the two-by-two table and look at precision and recall instead.
 
-I always mix these two up. Trick: pRecision is about pRedictions, REcall is about REality.
+Precision asks: of everything we flagged, how much was right? Recall asks: of the real cases, how many did we find? F1 combines them with a harmonic mean. A spam filter can tolerate missed spam, so it wants high precision. Screening wants high recall even if it sends healthy people for extra tests. I still mix the names up, so the mnemonic is: precision is about the predictions, recall is about reality.
 
-# Coursework 2: digit classifier
-@ ml-course | machine-learning | recognising handwritten numbers assignment
-MNIST, have to beat 97%. Plain logistic regression gives about 92. Two layer net with 128 hidden units got 97.8 after ten epochs on my laptop. The small conv net got 99.1 but the report must justify every choice so maybe keep the simpler one.
+# Choosing k without an elbow
+@ ml-course | | how many groups should clustering use
+K-means is simple: pick k centres, assign every point to the nearest one, move each centre to the average of its points, repeat until the assignments stop changing. It always converges, but it can settle on a poor local answer, so run it several times with different starts and keep the lowest inertia.
 
-Most mistakes are 4 vs 9 and 7 vs 1, honestly some of them I couldn't read either. TODO: plot the worst errors, set the random seed, write the discussion about [[Overfitting and regularisation]].
+Choosing k is the hard part. The elbow plot on our coursework data looked like a smooth ramp with no corner. The silhouette score was more useful, though still only a hint. Standardise features first, because one column measured in pounds can dominate another measured in metres. My elongated two-moon dataset split terribly: k-means assumes round-ish clusters and gets confused when they are long and curved.
 
-# k-means tutorial
-@ ml-course | | grouping points without any labels
-Unsupervised, so no right answers given. Pick k centres at random, assign every point to the closest, move each centre to the mean of its points, repeat until nothing moves. Always converges but maybe to a rubbish solution, so run it several times and keep the best.
+# A tiny transformer decoder
+@ ml-course | machine-learning, ml | tokens predicting the next word with attention
+Decoder-only transformer on a small text corpus. Each token becomes an embedding plus a positional vector, then goes through masked self-attention and a feed-forward block. The causal mask stops position five from cheating by looking at position six. Multiple heads let the model track different relationships at once.
 
-Choosing k: the elbow plot, which never has an obvious elbow. Silhouette score is a bit better. Breaks badly on long thin shapes and when the features are on different scales, so standardise first!
+I trained it to predict the next token with cross-entropy loss, then generated text one token at a time and cached the past keys and values. First outputs were nonsense punctuation; after a few hundred steps it copied names and paired brackets. The whole thing is fewer than a hundred lines once attention is written out, but shapes still bite me every time.
 
-# Japan itinerary
-@ japan-trip | japan-trip, travel | two weeks abroad day by day plan
-Fly in to Haneda on 3 April. Four nights Tokyo (Asakusa hostel), then bullet train to Kyoto for five nights, day trip to Nara for the deer, two nights Osaka, last night back near the airport.
+# An effect that never stops fetching
+@ web-project | react, web-development, debugging | browser hammered the api all evening
+The page sent hundreds of requests a second and the API fell over during the demo. The component passed an object literal into the `useEffect` dependency array. On every render that object is a brand-new reference, so the effect runs, sets state, triggers a render, creates another new object, and around it goes.
 
-Hana wants to squeeze in Hiroshima, I think it makes it too rushed. Compromise: decide once we are there and the weather is known.
+The fix was to depend on the primitive id, or memoise the object if it truly belongs together. I also returned a cleanup function that aborts the in-flight fetch with `AbortController`, otherwise an old response can overwrite a newer one. The lint rule had literally warned me and I had disabled it with a comment. Now the comment says why the value is stable instead. Similar race behaviour in [[Two clicks, one court booking]].
 
-Book before end of Jan: hostel, the ryokan night, Ghibli museum tickets (they sell out in minutes, go on sale on the 10th of the month before).
+# CORS blocked the session cookie
+@ web-project | backend, web-development, debugging | frontend port could not send credentials
+Frontend on 5173 and API on 8000 count as different origins. The browser sent the preflight, got no usable approval, and blocked the response. Postman worked perfectly, which fooled me into thinking the problem was in my fetch call. It was not.
 
-# Rail pass maths
-@ japan-trip | travel | is the unlimited train ticket worth it
-The 7 day JR one went up a lot in price, so it's not automatically a good deal any more. Tokyo to Kyoto return is about 28k yen, the pass is 50k. Only pays off if we add Hiroshima, see [[Japan itinerary]].
+The server has to reply with `Access-Control-Allow-Origin` set to the exact frontend origin and `Access-Control-Allow-Credentials: true`. A wildcard star is forbidden when credentials are included. The preflight `OPTIONS` request also needs to succeed and list the headers you send. Cookies need `SameSite` and usually `Secure`. In development I now use a Vite proxy so the two ports look like one origin. When we deployed, the same variables had to be set again, see [[Deploying to a sleepy free tier]].
 
-Without it: buy single shinkansen tickets, and get a Suica card for metro and buses, works in convenience stores too. You can put one on your phone which saves queueing. Decision = no pass unless Hana wins the argument.
+# Two clicks, one court booking
+@ web-project | backend, web-development, concurrency | both players got a confirmation email
+Two people clicked the same court slot within milliseconds and both got confirmations. The handler checked whether the slot was free, then inserted a booking. Between those two statements the other request could also see it free and insert. Classic check-then-act race, straight out of the operating systems lab.
 
-# Kyoto temples shortlist
-@ japan-trip | japan-trip | shrines to see early before crowds
-Fushimi Inari, the one with thousands of orange gates: go at 6am or after dark, it never closes. Kiyomizu-dera for the wooden terrace and the view. Ryoan-ji for the rock garden, sit and stare for a bit. Kinkaku-ji is the gold one, pretty but packed, 30 mins is plenty.
+Adding a JavaScript lock in one server process is not enough if you ever run two instances. The real fix is a unique database constraint on court and start time. Insert, catch the duplicate error, and return a clear conflict response so the UI can refresh the slot and offer the next one. I also added an idempotency key for retries. I wrote the error copy and Dan wrote the transaction.
 
-Arashiyama bamboo is nice for photos but tiny. Most places want 400-600 yen cash, so carry coins. Shoes come off a lot, wear decent socks lol.
+# A booking form nobody can tab through
+@ web-project | react, web-development | keyboard users skipped the date picker
+The date picker was a `div` with an `onClick`, so keyboard users could not reach it at all. Focus vanished whenever the modal opened. Labels were placeholders that disappeared as soon as you typed, and the error message was only red text with no live announcement.
 
-# Food I want to try in Osaka
-@ japan-trip, cooking | | street snacks and noodles to eat abroad
-Takoyaki from a stall in Dotonbori (octopus balls, molten inside, will burn my mouth). Okonomiyaki, the cabbage pancake cooked on a hot plate in front of you. Kushikatsu, deep fried skewers, and the rule is NO double dipping the sauce. Proper tonkotsu ramen at 1am.
+Winter fixed the markup: real buttons, associated labels, a focus trap that cycles through the dialog, and `aria-live` for submit errors. I tested the whole booking flow with the mouse unplugged and found three more traps. Colour contrast failed on the disabled state too. It added half a day, but the form now works with Tab, Enter and a screen reader. Worth doing before user testing rather than after.
 
-Also convenience store egg sandwiches, everyone online is obsessed. Priya is veggie and even the soup stock usually has fish in it, so learn the phrase for that and print a little card.
+# Deploying to a sleepy free tier
+@ web-project | react, web-development, backend | spin up the server before the demo
+Static frontend goes on Netlify and the API on a free hosting tier that sleeps after fifteen idle minutes. The first request takes ages while it wakes up, so somebody has to open the site ten minutes before the presentation. We learned that in front of the whole class.
 
-# Things I learned after Tokyo
-@ japan-trip | japan-trip, travel | regrets and tips from the holiday
-Pack less. Coin lockers at stations are great but the big ones are gone by 9am. Hardly any bins on the street so you carry your rubbish around all day. Cash still matters in small restaurants.
+Environment variables live in the dashboard, never in git. Aisha found a database password in the old commit history, so we rotated it and moved the secrets. Refreshing any nested route gave a 404 until we added a rewrite of everything to `index.html`. The demo checklist is now: wake the API, seed a few bookings, load in a private window, and have a phone hotspot ready. The cookie problem came back here until the exact frontend origin was configured.
 
-It rained three days out of fourteen, the 500 yen umbrella was the best purchase of the trip. Pocket wifi was pointless, an eSIM would have done it. I'd stay longer in Kyoto and skip the robot cafe. Photos are on the shared drive, need to sort them before mum asks again.
+# Loading skeletons and optimistic updates
+@ web-project | | spinner flashed for half a second
+A spinner that appears for 150 milliseconds looks like a glitch. We swapped the booking list spinner for grey skeleton rows that match the final layout, so the page stops jumping when data arrives. Screen readers get a polite busy announcement instead of a silent change.
 
-# Beginner strength plan
-@ fitness | gym | three day lifting routine for starters
-Mon / Wed / Fri, full body. Day A: squat, bench, row. Day B: squat, overhead press, deadlift. 3 sets of 5, and only one heavy set of 5 for deadlift. Add 2.5kg each time I get all the reps, drop 10% if I fail three times.
+For cancelling a booking I tried optimistic updates: remove the row immediately, call the API, and put it back with an error toast if the request fails. It feels instant, but you have to disable the button while the request is pending and ignore late responses from an older click. We also added a retry button for failed loads. Feels much smoother than blocking the whole page on every request.
 
-Start with the empty bar even if it feels silly. Rest 2-3 mins between sets, scrolling doesn't count as a stretch. Current: squat 50, bench 37.5, deadlift 70. Goal by summer is bodyweight on the bar.
+# Dynamic programming: memo or table?
+@ algorithms | | cache repeated calls in a lookup map
+Dynamic programming is just careful caching. Start with a recursive solution, notice the same subproblem appears again and again, and store each answer in a memo keyed by the state. Before recursing, check the cache; after computing, save the result. The base case stops the recursion.
 
-# Knee pain after runs
-@ fitness | fitness | leg hurts when jogging downhill
-Dull ache round the outside of the left one, starts at about 4k, worse going down stairs the day after. Physio at the uni clinic thinks it's IT band / weak hips, not anything torn. Phew.
+The bottom-up version of dynamic programming fills the same dp array from small subproblems outward, so every recurrence dependency is ready before it is needed. Decide what each array index means, write the recurrence, and set the base row. For coin change or climbing stairs, keep the last two values instead of the whole array. Both memoisation and tabulation solve the same problem; pick recursion when the state graph is sparse, and iteration when you want a flat loop.
 
-Told me: cut distance by half for two weeks, side lying leg raises and clamshells every day, foam roll the thigh, replace the shoes (mine have 900km on them, oops). If it's swollen or locking then go back. Ice only if it feels nice, apparently it does not heal anything.
+# Building a DP table bottom up
+@ algorithms | | fill rows from base case outward
+The bottom-up version of dynamic programming trades recursion for an array. Decide what each index means, allocate one extra row or column for the empty prefix, and initialise the base cases from the problem statement. Then loop in an order that guarantees every dependency has already been computed. Read the recurrence straight off the memoised version.
 
-# 10k training log
-@ fitness | fitness | preparing for a longer race in spring
-Race is 14 May, aim is under 55 mins. Wk 1: 3k, 3k, 5k. Wk 2: 4k, 3k intervals, 6k. Wk 3 was rubbish, had a cold and did one slow jog. Wk 4: 5k in 27:40 which is a pb!!
+For climbing stairs or the minimum number of coins, the transition only looks back one or two cells, so you can keep two variables instead of the whole dp array. That space trick is worth knowing, but write the full array first so you can print it while debugging. When the transition depends on two indices, use a grid and remember the extra border.
 
-Most runs should be slow enough to talk. One faster session per week max. Long one on Sunday goes up by a km at a time. Stopped for ten days in March because of [[Knee pain after runs]], so the target may slip a bit.
+# Classic DP problems: coins and robber
+@ algorithms | | choose take or skip at every house
+Coin change is the classic dynamic programming problem: let `dp[a]` be the minimum number of coins to make amount a, set `dp[0] = 0`, and try every coin that fits: `dp[a] = min(dp[a], dp[a - coin] + 1)`. Iterating amounts left to right allows a coin to be reused. House robber is the other dynamic programming recurrence: at each house choose between skipping it and taking it plus the best answer from two houses back.
 
-# Protein on a budget
-@ fitness, cooking | gym, cooking | cheap ways to build muscle through diet
-Target is around 120g a day which sounds impossible but: 3 eggs 18g, tin of tuna 25g, 200g greek yoghurt 20g, lentils 18g a cup, chicken thigh 25g. Powder works out at about 45p per scoop if you buy the huge bag in the sales.
+The recurrence is usually short. The hard part is writing the state in words and checking the base case. I keep a small dp array of index, meaning and transition beside the code. More on the top-down version in [[Dynamic programming: memo or table?]].
 
-Don't need to eat it within 30 mins of lifting, that's a myth pretty much. Spread over the day is fine. Peanut butter is mostly fat, sadly, so it does not count as much as I hoped.
+# Graph search: queue or stack?
+@ algorithms | | which order explores a maze level by level
+A queue gives breadth-first search: explore everything at distance one, then distance two. That is why BFS finds shortest paths in an unweighted graph. A stack gives depth-first search: plunge down one path and backtrack when stuck, which is handy for connected components, cycle checks and topological sorting.
 
-# Stretching for desk people
-@ fitness | | stiff back and shoulders from sitting
-Too many hours bent over the laptop and my neck is wrecked. Routine that takes 8 minutes: cat cow x10, thread the needle each side, hip flexor lunge 45 sec, doorway chest opener, chin tucks against the wall.
+Mark a node visited when you enqueue or push it, not when you pop it, or duplicates explode. Store adjacency lists rather than an n by n matrix unless the graph is dense. Complexity is O(vertices + edges). For grids, BFS layers become your distance table. For recursion, watch the call stack on large inputs. I keep a tiny graph drawn on the corner of the page while coding to trace the frontier.
 
-Also raise the screen on some books so I look straight ahead, and get up every 40 mins or so. Did it nine days running and the headaches mostly stopped. Skipped a week in exams and they came right back, so there we go, evidence.
+# Binary search on the answer
+@ algorithms | | guess the smallest capacity that works
+Instead of searching an array, search the range of possible answers. For shipping packages within days, the answer is between the heaviest item and the total weight. Check whether a proposed capacity works in one greedy pass, then move the upper or lower bound. The predicate has to be monotonic: if capacity x works, anything bigger also works.
 
-# Group project kickoff
-@ web-app | webdev | who does what in the team app
-Building a booking site for uni sports courts. Me: frontend. Dan: API and database. Aisha: auth and deployment. Leo: design plus testing, in theory.
+Write the loop with explicit half-open bounds and test the empty and single-element cases. Classic traps are integer overflow in the midpoint and off-by-one updates that loop forever. Same pattern solves eating bananas, splitting arrays, and minimising maximum load. The hard part is proving the check function is correct; once it is, the search is mechanical.
 
-Must haves: see free slots, book, cancel, email confirmation. Nice to have: waiting list, recurring bookings. NOT doing payments, we all agreed, do not let Dan bring it back.
+# Merge intervals without a whiteboard
+@ algorithms | | overlapping meeting times sorted into blocks
+Sort intervals by start time first. That single step makes the rest easy. Walk through and keep the current merged block. If the next start is at or before the current end, extend the end to the larger of the two ends. Otherwise push the finished block and start a new one.
 
-Standup on Discord Tues and Thurs 6pm. Demo in week 10. Use pull requests, nobody pushes to main, at least one person reviews before merging.
+Watch the boundary: [1, 3] and [3, 5] touch, and whether they merge depends on the definition in the prompt. I missed that in a practice question and got a wrong answer on one test. The related insert-interval version can be done in one pass without sorting: add everything ending before the new interval, merge overlaps, then append the rest. Sweep-line problems use the same sorted-events idea.
 
-# useEffect infinite loop
-@ web-app | react, webdev | component keeps refreshing and hammering the server
-Page was firing hundreds of requests a second and Dan's API fell over. Cause: I passed an object literal in the dependency array, it is a brand new object on every render, so the effect runs, sets state, renders again, forever.
+# Bouldering footwork drills
+@ climbing | climbing | quiet feet sticky rubber placement
+Silent feet is the drill: place each foot on a hold without a sound, and don't readjust once it lands. Do easy problems slowly with three seconds per hand and foot move. It exposes how often I slap the wall in a panic. The aim is to trust the rubber and put the toe where it can push.
 
-Fix: depend on the primitive id instead, or memoise the object. Also return a cleanup function that aborts the fetch so old responses don't overwrite newer ones. The eslint rule did actually warn me about it and I'd switched it off. Lesson learned.
+Other basics: flag the outside edge to stop swinging, drop the knee on overhangs, and keep hips close to the wall. I spend ten minutes at the start of a session traversing a low wall, then repeat one easy route with perfect placement. When a move feels hard, check the feet before blaming grip. This is the foundation for every harder move.
 
-# CORS is ruining my life
-@ web-app | webdev | browser refuses to talk to our backend
-Frontend on port 5173, API on 8000, so the browser counts it as a different origin and blocks the response. Postman works because it doesn't care. It's not a frontend bug and no amount of fetch options will fix it.
+# A pulley strain and the rehab plan
+@ climbing | climbing, rehab | finger popped on a crimp and now stiff
+Heard a pop in the ring finger on a small crimp. No bruising, but the side of the joint was tender and swollen for days. The physio thinks an A2 pulley strain: common for climbers who load crimps cold, especially when tired. She said no pulling hard with that hand and no campus board for a good while.
 
-Server has to send Access-Control-Allow-Origin, and for cookies also Allow-Credentials, in which case you can't use the star. Preflight OPTIONS needs a 200 as well. In dev just use the vite proxy and pretend the problem does not exist.
+Rehab is boring on purpose. Start with gentle open-hand loading, range of motion, and rice bucket work. Begin with light activity and gradually add load if the swelling stays quiet. Tape a supportive H shape when returning. Finger tendons recover slowly, so the plan is easy routes and footwork for weeks. Meanwhile restart easy rotation work from [[Opposite muscles for overhangs]].
 
-# Booking clash bug
-@ web-app | | two people reserved the same court slot
-Aisha and I both clicked 6pm at the same moment and both got a confirmation email. The code checks if the slot is free, then inserts, and between those two steps someone else can sneak in. Race condition, same idea as the labs.
+# Opposite muscles for overhangs
+@ climbing | climbing, rehab | push work to balance all that pulling
+Climbing is almost all pulling. Flexors and lats get strong while chest, triceps, wrist extensors and external rotators stay weak. That imbalance can pull shoulders forward and make elbows cranky. A short push routine twice a week is enough for me.
 
-Proper fix is a unique constraint on court + start time in the database and catching the error, not more checks in JS. Show "someone just took this" and refresh the list. Dan is adding it, I do the message. Came out of the split in [[Group project kickoff]].
+Push-ups, ring rows, overhead press with light dumbbells, band external rotations, and wrist extensor raises. Keep the reps controlled and stop short of failure. For the shoulders, I do face pulls and scapular retractions before pulling sessions. This is not bodybuilding; it is maintenance. It also helped my finger rehab feel less lonely.
 
-# Deploying the court site
-@ web-app | webdev | putting our project online for the demo
-Static frontend goes on Netlify, API on Render free tier. The free one sleeps after 15 mins so the first request takes ages, so open it before the presentation starts!!
+# Rest days are training too
+@ climbing | climbing, rehab | sleep and easy walks between sessions
+Three hard climbing sessions a week is my limit. Tendons adapt slower than muscles, and the fingers feel fine right up until a snap. On rest days I walk, stretch gently, and sleep a full night. A hard session with bad sleep is a recipe for sloppy feet and bent elbows.
 
-Env variables must be set in the dashboard, not committed. Aisha found the database password in the git history so we rotated it. Refreshing any page except home gave a 404 until we added a redirect of everything to index.html. Checklist for the demo: wake the server, seed fake bookings, incognito window, phone hotspot as backup.
+Every fourth week I take a lighter week: half the volume on easy problems. If a joint aches the next morning, that is feedback rather than weakness. I log sessions and note how fingers and shoulders feel. Food with enough protein and water helps recovery more than any supplement I have tried. A short push session is not a substitute for sleep.
 
-# Two pointer pattern
-@ interview-prep | leetcode | array trick moving inwards from both ends
-Works when the list is sorted or you are looking at pairs. Start left at 0 and right at the end, move whichever side makes sense, so O(n) instead of the n squared double loop.
+# Shoes, brushes and too much tape
+@ climbing | climbing | kit bag essentials for a gym session
+Shoes need to feel snug without crushing toes. Flat neutral shoes are fine for beginners and slabs; aggressive downturned shoes help steep overhangs but punish tired feet. Resole them before a hole reaches the rand. Brush holds with a soft brush and chalk your hands sparsely; caked chalk is slippery.
 
-Done: two sum II, container with most water, 3sum (sort first, skip duplicates, that bit always catches me out), valid palindrome. Fast and slow version finds cycles in a linked list.
+My bag has nail clippers, a skin file, finger tape scissors and a small brush. I tape a split fingertip but not every minor flapper, because tape changes how the skin sits. Avoid putting tape over wet skin if possible. Wash hands before taping to help it stick. The kit list is short; most gear upgrades can wait.
 
-How to spot it: question says sorted, or asks for a pair/triplet, or wants constant extra space.
+# Projecting a boulder problem
+@ climbing | | breaking a hard sequence into separate moves
+When a boulder feels impossible, it is usually several moves I cannot do yet. I stand back and read the holds, then break the problem into overlapping sections. Work the start, then start plus move two, then the crucial middle link. Find the crux move and ask whether the feet or body position is the real problem.
 
-# Dynamic programming finally clicked
-@ interview-prep | leetcode, interviews | breaking problems into smaller overlapping ones
-Stop trying to see the table straight away. Write the plain recursion first, then notice it is solving the same thing repeatedly, then cache it. Only turn it into a loop if asked.
+Watch stronger climbers try it and compare beta, but don't copy blindly; limb length changes the sequence. Take long rests between attempts so the moves stay sharp. If two sessions bring no progress, leave it and come back with fresh skin. The point is to learn a sequence, not to grunt at it until tired.
 
-Questions to ask: what is the state, what choices do I have at each step, what's the base case. Climbing stairs, house robber, coin change, longest common subsequence, in that order of pain. Knapsack I can do if nobody is watching. Aim for two a day until the [[Mock interview feedback]] session in Nov.
+# Mould, emails and the council
+@ student-flat | renting | landlord ignores damp patches in writing
+Black mould behind the shower again, and now creeping toward the window. The agency replied "open a window" to photos, but the window does not open, which is the actual issue. I sent written reports with dated photos on 4 November and 11 November. No answer to the second.
 
-# Mock interview feedback
-@ interview-prep | interviews | what the careers person said I did wrong
-Did a practice one with careers and a guy who used to be at Monzo. Good: clear code, tested with an example. Bad: went silent for about four minutes while thinking, jumped into coding before checking the input limits, said "this is probably wrong" three times.
+The student union advice line said keep everything in writing, give a clear fourteen-day deadline for repairs, and if nothing happens contact the council's environmental health team. Do not stop paying rent. Meanwhile wipe the wall with a proper mould remover rather than bleach, run the borrowed dehumidifier, and keep receipts. It all goes in one folder. This is why the checks in [[Viewing checklist for next year]] matter.
 
-Do next time: repeat the question back, say the brute force out loud first, narrate even when stuck, ask for a hint earlier. They care way more about how you think than finishing. Book another in two weeks.
+# The shared bills spreadsheet
+@ student-flat | renting, budgeting, personal-finance | who owes what for energy and wifi
+Four of us in a flat. Winter energy is around 148 pounds a month, wifi 29, water 34, so roughly 53 each before anything else. I pay energy, Priya pays wifi, Tom pays water, and we settle the difference on the first of the month.
 
-# STAR stories
-@ interview-prep | interviews | examples for tell me about a time questions
-Situation, task, action, result. Keep each under two minutes and say I, not we.
+Tom was away for all of December and asked to pay less. Fair for the usage part, arguable for the fixed charges, so we agreed he skips half the energy and none of the others. We take a meter photo on the last day and drop it in the group chat. The TV licence is not needed because we only stream. Shared household stuff goes in a separate kitty.
 
-Conflict: Dan wanted payments in the project, I showed the timeline, we agreed a cut list. Failure: wiped the test data the night before a demo, then wrote a restore script. Leadership: ran the freshers coding workshop with 40 people. Learning fast: picked up React in two weeks.
+# Seven dinners for thirty pounds
+@ student-flat | budgeting, personal-finance | cheap weekly shop with lentils and eggs
+Sunday shop: ten eggs, red lentils, rice, frozen mixed vegetables, onions, carrots, oats, a bag of chicken thighs and two tins of tomatoes. Total came to 29.40 pounds. Dinners rotate between lentil dal, traybake veg with chicken, tomato rice with fried eggs, and a big pot of soup. Lunch is leftovers.
 
-Always end with a number or what I'd do differently. Practise out loud, they sound fine in my head and awful in my mouth.
-
-# Grad scheme tracker
-@ interview-prep | | deadlines for job applications this autumn
-Applied: Bloomberg (online test done), Arm (waiting), Sky (rejected, no feedback, rude). To do: BBC closes 3 Nov, Ocado rolling so go early, Civil Service fast stream has about nine stages, ugh.
-
-CV needs to be one page. Move projects above education, put the court booking link near the top, delete the bit about enjoying films. Cover letter template is in drive but must change the company name, I nearly sent Arm one that said Sky. Follow up after ten working days.
-
-# Dal that actually works
-@ cooking | cooking | lentil dinner for almost no money
-200g red lentils, rinse til water is clear, simmer with turmeric and a tin of tomatoes for 25 mins. Separately fry onion, garlic, ginger, cumin seeds and chilli in plenty of oil until properly brown, then tip the sizzling lot over the top. That last step is the whole thing, don't skip it.
-
-Salt at the end, squeeze of lemon. Costs about 60p a portion and freezes great. Nani says my onions are always underdone, 15 mins at least. Good with rice or toast tbh.
-
-# Sunday batch cooking
-@ cooking | cooking | preparing lunches for the whole week ahead
-Two hours and then nothing to think about til Friday. Tray one: chicken thighs w/ paprika. Tray two: whatever veg is dying in the fridge. Big pan of rice, cool it quickly and into the fridge within the hour because rice can make you properly ill.
-
-Boxes: 3 in the fridge, 2 in the freezer. Vary the sauce or you'll hate it by Wednesday: pesto, soy and honey, yoghurt with mint. Roughly £11 for five lunches vs £6 a day on campus. Do the [[Dal that actually works]] on alternate weeks.
-
-# Sourdough attempt no. 3
-@ cooking | | bread came out flat and dense again
-Looked like a frisbee. Starter was not ready, it should double in 4-6 hours and float in water, mine just sat there sulking. Kitchen is about 17 degrees so everything takes way longer than the recipe says.
-
-Next go: feed it twice the day before, put the bowl in the oven with only the light on, stop adding flour when it's sticky, use wet hands instead. Bake in the casserole with the lid on for 20 mins then off. Tasted nice though, good toasted.
-
-# One pan pasta
-@ cooking | cooking | quick meal with barely any washing up
-Everything goes in cold: spaghetti, cherry toms halved, sliced garlic, chilli flakes, basil, olive oil, just over a litre of water per 350g. Boil hard and keep stirring for about 9 mins until the liquid turns into a glossy sauce. Salt less than you think, since it all stays in there.
-
-Purists will be angry. Good add ins: spinach at the end, tin of chickpeas, anchovies if Priya isn't eating. Total time 15 mins, one pot, one wooden spoon. Emergency deadline week dinner sorted.
-
-# Knife skills and burns
-@ cooking | | how to chop without cutting myself
-Cousin who's a chef watched me do an onion and was horrified. Claw grip, fingertips tucked behind the knuckles, blade slides against them. Leave the root on so it holds together. Damp cloth under the board so it doesn't slide about.
-
-A blunt one is more dangerous as you push harder, so get it sharpened, the market guy does it for £4. For burns: 20 mins of cool running water, no butter, no ice, cling film over. Handles of pans turned inwards, learned that the bad way.
-
-# Mould in the bathroom
-@ flat | flat | black patches on ceiling and landlord ignoring me
-Back again behind the shower and now creeping towards the window. Agency said "open a window", there is a window, it doesn't open, that is the actual issue. Sent photos on 4 Nov and 11 Nov, no reply to the second.
-
-Student union advice: always in writing, give a deadline of 14 days, then go to the council's environmental health. Don't stop paying rent. Meanwhile wipe with the proper spray not bleach, and run the dehumidifier we borrowed from Leo's mum. Keep receipts.
-
-# Bills split spreadsheet
-@ flat | flat | how much each housemate owes for electric
-Four of us. Energy approx £148/month in winter, wifi £29, water £34, so about £53 each. I pay energy, Priya wifi, Tom water, then settle up on the 1st using Splitwise so nobody is chasing.
-
-Tom was away all of December and wants to pay less. Fair on electric, not on the fixed stuff? We said he skips half the usage part. TV licence: we only stream so not needed, I think, check. Meter reading: send a photo to the chat on the last day.
-
-# House rules we agreed
-@ flat | flat | cleaning rota and noise with my housemates
-Meeting after the Great Pan Incident. Wash up within 24 hrs, or it goes in a box outside your door. Rota: kitchen, bathroom, bins, week off, rotates every Sunday. Bins are Tuesday night, recycling alternate weeks.
-
-Quiet after 11 on weeknights. Guests fine, more than two nights running then ask. Thermostat 18, between 7-9 and 5-10, jumpers exist. Shared: oil, salt, loo roll, washing liquid, £5 each in the kitty. Everyone actually signed it, Tom drew a duck. Money stuff lives in [[Bills split spreadsheet]].
+The trick is cooking one base and changing the sauce, otherwise by Wednesday everyone hates it. Keep frozen veg for the end of the week when fresh stuff has gone soft. Peanut butter is cheap calories, not a protein miracle. Compare that with six pounds a day on campus and the shared bills spreadsheet looks much friendlier.
 
 # Viewing checklist for next year
-@ flat | | what to inspect when choosing somewhere to rent
-Start looking in January, not November, the panic is made up by agents. At the viewing: run the shower, flush, check signal in each bedroom, look behind furniture for damp, count the plugs, open every window. Ask the current tenants when the agent isn't listening, that's the best info.
+@ student-flat | renting | questions to ask before signing a lease
+Start looking in January, not at the last minute when every decent place has gone. At a viewing, run the shower and flush the toilet. Check phone signal in every bedroom, look behind furniture for damp, count plug sockets and test every window. Ask the current tenants what the agency is like once the viewing agent is out of earshot.
 
-Find out: is deposit protected, what's the EPC rating, who fixes stuff and how fast. Walk the route to campus at night too. Not doing a ground floor front bedroom again. Lesson came from [[Mould in the bathroom]].
+Also ask whether the deposit goes into a protection scheme, what the energy rating is, who handles repairs and how quickly. Walk the route to campus at night. I will not take a ground-floor front bedroom again after this year. Put the answers in notes next to the photos so comparing flats is less of a blur.
 
-# Boiler keeps cutting out
-@ flat | flat | no hot water and heating shows error code
-Shows F1 and goes cold, usually mid shower, obviously. F1 = low pressure. Gauge was at 0.4, should be 1 to 1.5 when cold.
+# Boiler error F1 at midnight
+@ student-flat | renting | no hot water and pressure below one
+The boiler showed F1 and went cold halfway through my shower. The manual says F1 is low pressure. The gauge under the boiler read 0.4 bar; it should be between 1 and 1.5 when cold. Two small black valves underneath feed the filling loop.
 
-To top up: two little black valves underneath on the silver hose, open both slowly, watch the needle, close both at 1.2, press reset. Tom did it first time and went up to 3, don't do that. If it needs doing more than once a month there's a leak somewhere, so report it. Engineer is booked for Thursday between 8 and 1, someone needs to be in.
+Open both slowly, watch the needle, close them at about 1.2, then press reset. Tom overfilled his once to nearly 3 bar, which is bad for the system. If the pressure drops again within a month there is probably a leak, so report it rather than topping it up forever. The engineer is booked for Thursday between eight and one, and somebody has to be home to let them in. Keep the landlord's email handy.
+
+# Housemate agreement on quiet hours
+@ student-flat | | meeting after the great pan incident
+We held a house meeting after the Great Pan Incident, when one frying pan sat in the sink for four days. New rules: wash up within twenty-four hours or the pan goes in a box outside your door. Cleaning rota rotates every Sunday across kitchen, bathroom and bins. Shared supplies go in a kitty, five pounds each.
+
+Quiet after eleven on weeknights, and guests staying more than two nights in a row need a heads-up. Thermostat stays at eighteen, boost only in morning and evening. Everyone signed the sheet, including Tom's drawing of a duck. It sounds silly, but written expectations make it easier to speak up without a fight.

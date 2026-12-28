@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the address it prints and choose **Load sample workspace**. Indexing the 120 sample notes takes about half a minute.
+Open the address it prints and choose **Load sample workspace**. Indexing the sample notes takes a few seconds.
 
 | Command | What it does |
 | --- | --- |
@@ -526,10 +526,10 @@ Four retrieval systems are compared on an LLM-generated corpus with known answer
 
 ### 9.1 Corpus and queries
 
-- **Corpus:** 3 personas x 40 notes = 120 notes. Personas: CS undergraduate, graduate researcher, humanities student. Each persona has 8 topics (for example OS lab, ML course, a trip, fitness). Notes are 60 to 250 words in a casual note-taking voice with abbreviations and a few typos.
-- Each note has 1 primary topic label (some a second), 70% carry 1 to 3 user tags drawn from a 12 to 15 tag vocabulary per persona that includes two deliberately inconsistent pairs (`ml` and `machine-learning`), and about 25% contain 1 or 2 `[[wikilinks]]` to notes of the same topic.
-- **Q1, known-item (120 queries):** one per note; at most 8 words, at most one word shared with the title, paraphrased. Relevant set = that note.
-- **Q2, topical (48 queries):** two per topic, such as “stuff about my trip”. Relevant set = every note with that topic label.
+- **Corpus:** The checked-in sample has 1 persona x 36 notes = 36 notes (`cs-undergrad`) over 6 topics (OS lab, ML course, group web project, algorithms, climbing, student flat); the original target was 3 personas x 40 notes. Notes are 60 to 250 words in a casual note-taking voice with abbreviations and a few typos.
+- Each note has 1 primary topic label (some a second), 70% carry 1 to 3 user tags drawn from a 12 to 15 tag vocabulary per persona that includes two deliberately inconsistent pairs (`ml` and `machine-learning`, `budgeting` and `personal-finance`), and about 25% contain 1 or 2 `[[wikilinks]]` to notes of the same topic.
+- **Q1, known-item (36 queries):** one per note; at most 8 words, at most one word shared with the title, paraphrased. Relevant set = that note.
+- **Q2, topical (12 queries):** two per topic, such as “stuff about my trip”. Relevant set = every note with that topic label.
 
 ```json
 // public/seed/corpus.json
@@ -581,7 +581,7 @@ A validation script (`npm run seed:validate`) checks unique ids, resolvable wiki
 1. Run `seed:validate`.
 2. On `/eval`, press Run. It loads the corpus into a separate in-memory index (the user’s database is untouched), runs S1 to S4 on Q1 and Q2, then tagging, clustering and latency, and shows the tables with a CSV and JSON download.
 3. Calibrate on day 3 using personas 1 and 2 only. Sweep `tag.suggest` over 0.35 to 0.60 and pick the smallest value with P@3 of at least 0.60; sweep `tag.auto` over 0.55 to 0.80 and pick the smallest value with confident-band precision of at least 0.90; sweep `cluster.cutDist` over 0.45 to 0.65 and pick the best ARI.
-4. Report final numbers on persona 3, which was held out from calibration.
+4. Report final numbers on persona 3, which was held out from calibration. With the current single-persona sample, `/eval` treats that persona as both the sample scope and the sweep input.
 5. Report tables: retrieval (S1 to S4), tagging, clustering, one bar chart of P@5 and MRR by system, and the threshold sweep curve.
 
 ### 9.5 Real-notes check
@@ -595,7 +595,7 @@ Five participants, 30 minutes each, 8 tasks: they read a one-line description of
 ### 9.7 Threats to state in the report
 
 - Synthetic notes are tidier than real ones, and the LLM that wrote the queries shares the biases of the LLM that wrote the notes.
-- 120 notes is small; one embedding model; thresholds tuned on two personas.
+- The sample is small (36 notes); one embedding model; thresholds were tuned on the earlier three-persona corpus.
 - Tag boost results depend on tag quality, which here is generated, not human.
 
 ## 10. Three-day schedule and team split
@@ -616,7 +616,7 @@ Each column is one working day; the dashed line marks the feature freeze at the 
 | --- | --- | --- |
 | A | `chunk.ts` and tests; `embed.worker.ts` and `embed.ts`; `vectors.ts` (matrix, add, remove, top-k); `keyword.ts`; `search.ts` with all three modes, tag boost and RRF; `indexNote`, `removeNote`, `rebuildAll` | `search('threads waiting on each other')` returns the deadlock note in the top 3 on the seed corpus in a Vitest run |
 | B | App shell, sidebar, routes; notes list; editor with autosave; tag chips and a manual add-tag popover; search palette wired to `api.search`; settings sheet with the mode switch | Create, edit, reload: nothing lost; palette shows stub then real results |
-| C | Dexie schema, repositories and hooks; `logEvent`; export and import; generate the seed corpus and queries with the prompts in 9.1; `seed:validate`; Load sample workspace button; `metrics.ts` with tests | 120 notes load in one click; metric functions pass tests |
+| C | Dexie schema, repositories and hooks; `logEvent`; export and import; generate the seed corpus and queries with the prompts in 9.1; `seed:validate`; Load sample workspace button; `metrics.ts` with tests | Sample notes load in one click; metric functions pass tests |
 
 **Gate 1.** Typing a vague query in the palette lists notes from the sample workspace with keyword and semantic scores, data survives a reload, and no signature in `api.ts` has changed since hour 1.
 
@@ -626,7 +626,7 @@ Each column is one working day; the dashed line marks the feature freeze at the 
 | --- | --- | --- |
 | A | `tagger.ts` (suggest, centroids, vote), rejections and Rocchio, `matchTagName`, `createTag`; `cluster.ts`, `ctfidf.ts`, `computeProposals` (new-tag and merge); `relatedNotes`; `buildGraph` | Leave-one-out tagging runs; a cluster of three related notes yields one proposal with a sensible name |
 | B | Suggestion row (chips, why popover, accept, reject, undo, Auto and Manual); add-tag box with similar-tag rows; Inbox page and cards; Related rail; palette polish (tag row, `#tag`, debug bars, progressive results, status banner); `[[` autocomplete | Every row of the confidence-band table in section 8 behaves as written |
-| C | Map route on `react-force-graph-2d` with four views, styling, hover, position persistence and a note preview `Sheet`; eval runner for S1 to S4, tagging, clustering; `/eval` page v1 | `/eval` prints Table 1 for S1 to S4; the map renders all 120 notes |
+| C | Map route on `react-force-graph-2d` with four views, styling, hover, position persistence and a note preview `Sheet`; eval runner for S1 to S4, tagging, clustering; `/eval` page v1 | `/eval` prints Table 1 for S1 to S4; the map renders all sample notes |
 
 **Gate 2, feature freeze.** All priority 0 items work together on the sample workspace. Anything unfinished moves down the cut order in section 2. From here on, only fixes, priority 1 items and polish.
 

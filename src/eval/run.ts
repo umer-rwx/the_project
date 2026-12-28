@@ -175,11 +175,14 @@ export async function runEval(onProgress: Progress): Promise<EvalReport> {
   // Each scope gets its own index: a persona stands for one person's notes.
   const personaOf = new Map(corpus.flatMap((persona, i) => persona.notes.map((note) => [note.id, i] as const)));
   const last = corpus.length - 1;
-  const scopes = [
-    { key: 'heldout', label: `Held-out (${corpus[last].persona})`, has: (p: number) => p === last },
-    { key: 'calibration', label: 'Calibration personas', has: (p: number) => p !== last },
-    { key: 'all', label: 'All notes', has: () => true },
-  ] as const;
+  const single = corpus.length === 1;
+  const scopes = single
+    ? [{ key: 'heldout', label: `Sample (${corpus[0].persona})`, has: () => true }] as const
+    : [
+      { key: 'heldout', label: `Held-out (${corpus[last].persona})`, has: (p: number) => p === last },
+      { key: 'calibration', label: 'Calibration personas', has: (p: number) => p !== last },
+      { key: 'all', label: 'All notes', has: () => true },
+    ] as const;
   const reports: ScopeReport[] = [];
   let calibration: CalibrationResult | undefined;
   for (const [i, scope] of scopes.entries()) {
@@ -195,7 +198,7 @@ export async function runEval(onProgress: Progress): Promise<EvalReport> {
       tagging: evalTagging(held),
       clustering: evalClustering(index),
     });
-    if (scope.key === 'calibration') {
+    if (scope.key === 'calibration' || (single && scope.key === 'heldout')) {
       calibration = calibrate({
         pAt3: (threshold) => evalTagging(held, threshold).p3 ?? 0,
         autoPrecision: (threshold) => evalTagging(held, CFG.tag.suggest, threshold).confidentPrecision ?? 0,

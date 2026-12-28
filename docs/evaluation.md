@@ -3,7 +3,7 @@
 We tested whether searching by meaning finds a half-remembered note better than keyword search, and whether the automatic tags can be trusted. Both hybrid search and semantic search beat the keyword baseline by a wide margin. Two results went against the plan: semantic search alone did better than the hybrid that the app uses by default, and tag suggestions marked "confident" were right far less often than intended.
 
 <!-- run -->
-Run of 2026-12-21. Held-out scope: 40 notes, 56 queries.
+Run of 2026-12-21 on the earlier 3-persona, 120-note corpus. The checked-in sample corpus is now 1 persona x 36 notes, so rerun `/eval` and `npm run report` before quoting these numbers for the current seed. Held-out scope below: 40 notes, 56 queries.
 <!-- /run -->
 
 The thresholds are the initial values from the specification. They have not been tuned yet (see [Threshold sweeps](#threshold-sweeps)).

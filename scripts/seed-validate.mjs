@@ -19,15 +19,17 @@ const links = (body) => [...body.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].
 const notes = corpus.flatMap((persona) => persona.notes);
 const byId = new Map(notes.map((note) => [note.id, note]));
 const byTitle = new Map(notes.map((note) => [note.title.toLowerCase(), note]));
-check(corpus.length === 3, `expected 3 personas, found ${corpus.length}`);
+check(corpus.length >= 1 && corpus.length <= 3, `expected 1-3 personas, found ${corpus.length}`);
+check(notes.length >= 1 && notes.length <= 40, `expected at most 40 notes, found ${notes.length}`);
 check(byId.size === notes.length, 'note ids are not unique');
 check(byTitle.size === notes.length, 'note titles are not unique, so wikilinks are ambiguous');
 
 for (const persona of corpus) {
   const name = persona.persona;
   const vocab = new Set(persona.vocab);
-  check(persona.notes.length === 40, `${name}: expected 40 notes, found ${persona.notes.length}`);
-  check(persona.topics.length === 8, `${name}: expected 8 topics, found ${persona.topics.length}`);
+  check(persona.notes.length >= 1, `${name}: needs at least one note`);
+  check(persona.topics.length >= 4 && persona.topics.length <= 8, `${name}: expected 4-8 topics, found ${persona.topics.length}`);
+  check(persona.topics.every((topic) => persona.notes.some((note) => note.topics.includes(topic))), `${name}: topic is never used`);
   check(vocab.size >= 12 && vocab.size <= 15, `${name}: vocabulary has ${vocab.size} tags, expected 12-15`);
   for (const tag of vocab) {
     check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(tag), `${name}: tag "${tag}" is not a slug`);
@@ -60,7 +62,8 @@ check(new Set(queries.map((q) => q.id)).size === queries.length, 'query ids are 
 const known = queries.filter((q) => q.type === 'known');
 const topical = queries.filter((q) => q.type === 'topical');
 check(known.length + topical.length === queries.length, 'unknown query type');
-check(topical.length === 48, `expected 48 topical queries, found ${topical.length}`);
+const topicCount = corpus.reduce((sum, persona) => sum + persona.topics.length, 0);
+check(topical.length === topicCount * 2, `expected ${topicCount * 2} topical queries, found ${topical.length}`);
 const targets = new Set(known.map((q) => q.relevant[0]));
 check(known.length === notes.length && targets.size === notes.length, 'need exactly one known-item query per note');
 for (const query of queries) {

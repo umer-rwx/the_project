@@ -8,7 +8,7 @@ const corpus: SeedPersona[] = corpusJson;
 describe('buildSeedRows', () => {
   it('creates every note once, with unique tag names and valid references', () => {
     const { notes, tags, noteTags } = buildSeedRows(corpus, new Set(), [], 1);
-    expect(notes).toHaveLength(120);
+    expect(notes).toHaveLength(corpus.flatMap((persona) => persona.notes).length);
     expect(new Set(tags.map((tag) => tag.name)).size).toBe(tags.length);
     const noteIds = new Set(notes.map((note) => note.id));
     const tagIds = new Set(tags.map((tag) => tag.id));
@@ -22,9 +22,9 @@ describe('buildSeedRows', () => {
   });
 
   it('reuses a tag the user already has', () => {
-    const mine: Tag = { id: 'mine', name: 'os-lab', parentId: null, origin: 'user', createdAt: 0 };
+    const mine: Tag = { id: 'mine', name: 'concurrency', parentId: null, origin: 'user', createdAt: 0 };
     const { tags, noteTags } = buildSeedRows(corpus, new Set(), [mine], 1);
-    expect(tags.some((tag) => tag.name === 'os-lab')).toBe(false);
+    expect(tags.some((tag) => tag.name === 'concurrency')).toBe(false);
     expect(noteTags.some((row) => row.tagId === 'mine')).toBe(true);
   });
 });

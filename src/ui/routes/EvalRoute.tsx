@@ -122,7 +122,7 @@ function Results({ report }: { report: EvalReport }) {
   ]
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Section title="Success criteria" description="Measured on the held-out persona; latency uses all notes.">
+      <Section title="Success criteria" description="Measured on the held-out or sample persona; latency uses all notes.">
         <Table
           head={['Criterion', 'Target', 'Measured', 'Result']}
           rows={report.targets.map((row) => [row.name, row.target, row.value, <Met key="met" met={row.met} />])}
@@ -146,7 +146,7 @@ function Results({ report }: { report: EvalReport }) {
         ))}
       </Tabs.Root>
 
-      <Section title="Threshold sweeps" description="Calibration personas only. Nothing here changes config.ts.">
+      <Section title="Threshold sweeps" description="Calibration scope only. Nothing here changes config.ts.">
         <div className="grid gap-6 @min-[48rem]:grid-cols-3">
           {sweepRows.map((row) => (
             <SweepChart
@@ -307,7 +307,7 @@ export function EvalRoute() {
             <FlaskConical className="size-7 text-muted-foreground" />
             <p className="text-sm font-medium">{progress ? 'Running' : 'No results yet'}</p>
             <p className="max-w-sm text-xs text-muted-foreground">
-              Run embeds 120 notes and 168 queries in this browser, which can take a few minutes.
+              Run embeds the sample notes and queries in this browser, which can take a minute or two.
             </p>
           </div>
         )}

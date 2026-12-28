@@ -2,1514 +2,462 @@
  {
   "persona": "cs-undergrad",
   "vocab": [
-   "os-lab",
+   "concurrency",
    "deadlock",
-   "ml",
+   "debugging",
    "machine-learning",
-   "japan-trip",
-   "travel",
-   "gym",
-   "fitness",
-   "webdev",
+   "ml",
+   "web-development",
    "react",
-   "interviews",
-   "leetcode",
-   "cooking",
-   "flat"
+   "backend",
+   "climbing",
+   "rehab",
+   "renting",
+   "budgeting",
+   "personal-finance"
   ],
   "topics": [
    "os-lab",
    "ml-course",
-   "japan-trip",
-   "fitness",
-   "web-app",
-   "interview-prep",
-   "cooking",
-   "flat"
+   "web-project",
+   "algorithms",
+   "climbing",
+   "student-flat"
   ],
   "notes": [
    {
     "id": "n001",
-    "title": "OS lab 3 - deadlock",
-    "body": "Two threads, two mutexes. T1 grabs A then wants B, T2 grabs B then wants A, and the whole program just hangs. No error, no crash, nothing in the log.\n\nThe four conditions from the handout: mutual exclusion, hold and wait, no preemption, circular wait. Kill any one and it can't happen. Easiest fix in practice is always taking the mutexes in the same global order.\n\nTA said to attach gdb and do `thread apply all bt` to see who is blocked on what. Worked first time, felt like magic.",
+    "title": "Too few forks at the round table",
+    "body": "Dining philosophers, five bowls, five single chopsticks. Everyone picks up the left one at the same moment and then waits for the right, which is sitting in the next person's fist. Nothing is broken, nothing crashes; the whole table simply stops. That's the textbook circular wait.\n\nFour conditions have to hold together: mutual exclusion, hold and wait, no preemption, circular wait. Break any one and the freeze cannot happen. The practical fix is boring and reliable: number the sticks and always grab the lower number first. Or put a waiter at the door so only four diners eat at once. I tried the waiter version in the lab and it passed every run. More on stuck buffers in [[Producer stalls on a full buffer]].",
     "topics": [
      "os-lab"
     ],
     "tags": [
-     "os-lab",
+     "concurrency",
      "deadlock"
     ],
     "createdAt": 1797357600000
    },
    {
     "id": "n002",
-    "title": "Round robin vs SJF writeup",
-    "body": "Ran both schedulers on the same trace of ten processes. SJF wins on average waiting time, as expected, but it needs to know burst lengths in advance which is basically cheating. Round robin with quantum 4 was fairer and nobody starved, but loads more context switches.\n\nQuantum of 1 was terrible, half the time went on switching. Quantum of 50 is just FCFS wearing a hat. Need a graph of turnaround time per quantum for the report, due Friday.",
+    "title": "Producer stalls on a full buffer",
+    "body": "The bounded buffer lab had one producer, one consumer and a queue of size four. Three semaphores: `empty` starts at four, `full` starts at zero, and `mutex` starts at one. I wrote the producer as `wait(mutex); wait(empty); ...` and the whole thing locked up the moment the buffer filled.\n\nThe bug is ordering. Once the queue is full, the producer sleeps on `empty` while still holding `mutex`, so the consumer can never enter to take something out. Reverse the first two calls: reserve space first, then take the mutex. Consumer is the mirror image. Always print the current semaphore values around a hang like this; it took me twenty minutes to see it by staring at the code.",
     "topics": [
      "os-lab"
     ],
     "tags": [
-     "os-lab"
-    ],
-    "createdAt": 1794960000000
-   },
-   {
-    "id": "n003",
-    "title": "Page replacement notes",
-    "body": "Lecture 9, when RAM is full something has to be evicted. FIFO is simple but suffers from Belady's anomaly, i.e. adding more frames can give you MORE faults, which still feels illegal. LRU is good but tracking exact recency is expensive so real kernels approximate it with a reference bit and a clock hand going round.\n\nOptimal = evict the one used furthest in the future. Impossible, only useful as a benchmark. Exam question will deffo be tracing one of these by hand.",
-    "topics": [
-     "os-lab"
-    ],
-    "tags": [],
-    "createdAt": 1792562400000
-   },
-   {
-    "id": "n004",
-    "title": "Writing a tiny shell",
-    "body": "Lab 2. The loop is read line, split into args, fork, exec in the child, wait in the parent. Took me an hour to realise `cd` has to be builtin because a child changing directory does nothing to the parent.\n\nPipes: create with pipe(), fork twice, dup2 the ends onto stdin and stdout, and CLOSE the unused ends in every process. I forgot one and `cat | wc` never finished because wc was still waiting for EOF. See also [[OS lab 3 - deadlock]], same flavour of hanging forever.",
-    "topics": [
-     "os-lab"
-    ],
-    "tags": [
-     "os-lab"
-    ],
-    "createdAt": 1790164800000
-   },
-   {
-    "id": "n005",
-    "title": "Semaphores cheat sheet",
-    "body": "wait() decrements and maybe blocks, signal() increments and wakes someone. Binary one is nearly a lock, except anyone can signal it.\n\nBounded buffer needs three: empty = N, full = 0, mutex = 1. Order matters!! Take empty before mutex. If you do it the other way round the producer sleeps while holding the mutex and nobody can ever consume, so you get stuck like in [[OS lab 3 - deadlock]].\n\nReaders-writers is on the past paper from 2023, go over the version where writers don't starve.",
-    "topics": [
-     "os-lab"
-    ],
-    "tags": [
-     "os-lab",
+     "concurrency",
      "deadlock"
     ],
-    "createdAt": 1795543200000
-   },
-   {
-    "id": "n006",
-    "title": "Lecture 4: gradient descent",
-    "body": "Idea: compute slope of the loss wrt each weight, take a small step the other way, repeat. Learning rate too big and the loss bounces around or explodes, too small and you wait forever. We plotted 0.1, 0.01 and 0.001 and only the middle one looked sane.\n\nMini batches = noisy but much quicker per update, and the noise might even help escape bad spots. Momentum is like a heavy ball rolling. Must redo the derivation for logistic regression by hand bc it was in last years midterm.",
-    "topics": [
-     "ml-course"
-    ],
-    "tags": [
-     "machine-learning"
-    ],
-    "createdAt": 1793145600000
-   },
-   {
-    "id": "n007",
-    "title": "Overfitting and regularisation",
-    "body": "Classic picture: training error keeps dropping, validation error goes down and then back up. That gap is the problem. The degree 15 polynomial went through every single point and was useless everywhere else.\n\nFixes: more data, simpler model, early stopping, dropout, L2 penalty which shrinks weights. L1 pushes some to exactly zero so you get feature selection for free.\n\nLecturer's line: if your model is perfect on the training set be suspicious not happy. Linked w/ [[Lecture 4: gradient descent]] for the penalty term in the update.",
-    "topics": [
-     "ml-course"
-    ],
-    "tags": [
-     "ml"
-    ],
-    "createdAt": 1790748000000
-   },
-   {
-    "id": "n008",
-    "title": "Confusion matrix, precision, recall",
-    "body": "If 1% of patients are sick, a model that always says healthy is 99% accurate and completely worthless. So look at the 2x2 table instead.\n\nPrecision = of the ones I flagged, how many were right. Recall = of the real ones, how many did I catch. F1 is the harmonic mean. Spam filter wants high precision, cancer screening wants high recall.\n\nI always mix these two up. Trick: pRecision is about pRedictions, REcall is about REality.",
-    "topics": [
-     "ml-course"
-    ],
-    "tags": [
-     "ml",
-     "machine-learning"
-    ],
-    "createdAt": 1796126400000
-   },
-   {
-    "id": "n009",
-    "title": "Coursework 2: digit classifier",
-    "body": "MNIST, have to beat 97%. Plain logistic regression gives about 92. Two layer net with 128 hidden units got 97.8 after ten epochs on my laptop. The small conv net got 99.1 but the report must justify every choice so maybe keep the simpler one.\n\nMost mistakes are 4 vs 9 and 7 vs 1, honestly some of them I couldn't read either. TODO: plot the worst errors, set the random seed, write the discussion about [[Overfitting and regularisation]].",
-    "topics": [
-     "ml-course"
-    ],
-    "tags": [
-     "machine-learning"
-    ],
-    "createdAt": 1793728800000
-   },
-   {
-    "id": "n010",
-    "title": "k-means tutorial",
-    "body": "Unsupervised, so no right answers given. Pick k centres at random, assign every point to the closest, move each centre to the mean of its points, repeat until nothing moves. Always converges but maybe to a rubbish solution, so run it several times and keep the best.\n\nChoosing k: the elbow plot, which never has an obvious elbow. Silhouette score is a bit better. Breaks badly on long thin shapes and when the features are on different scales, so standardise first!",
-    "topics": [
-     "ml-course"
-    ],
-    "tags": [],
-    "createdAt": 1791331200000
-   },
-   {
-    "id": "n011",
-    "title": "Japan itinerary",
-    "body": "Fly in to Haneda on 3 April. Four nights Tokyo (Asakusa hostel), then bullet train to Kyoto for five nights, day trip to Nara for the deer, two nights Osaka, last night back near the airport.\n\nHana wants to squeeze in Hiroshima, I think it makes it too rushed. Compromise: decide once we are there and the weather is known.\n\nBook before end of Jan: hostel, the ryokan night, Ghibli museum tickets (they sell out in minutes, go on sale on the 10th of the month before).",
-    "topics": [
-     "japan-trip"
-    ],
-    "tags": [
-     "japan-trip",
-     "travel"
-    ],
-    "createdAt": 1796709600000
-   },
-   {
-    "id": "n012",
-    "title": "Rail pass maths",
-    "body": "The 7 day JR one went up a lot in price, so it's not automatically a good deal any more. Tokyo to Kyoto return is about 28k yen, the pass is 50k. Only pays off if we add Hiroshima, see [[Japan itinerary]].\n\nWithout it: buy single shinkansen tickets, and get a Suica card for metro and buses, works in convenience stores too. You can put one on your phone which saves queueing. Decision = no pass unless Hana wins the argument.",
-    "topics": [
-     "japan-trip"
-    ],
-    "tags": [
-     "travel"
-    ],
-    "createdAt": 1794312000000
-   },
-   {
-    "id": "n013",
-    "title": "Kyoto temples shortlist",
-    "body": "Fushimi Inari, the one with thousands of orange gates: go at 6am or after dark, it never closes. Kiyomizu-dera for the wooden terrace and the view. Ryoan-ji for the rock garden, sit and stare for a bit. Kinkaku-ji is the gold one, pretty but packed, 30 mins is plenty.\n\nArashiyama bamboo is nice for photos but tiny. Most places want 400-600 yen cash, so carry coins. Shoes come off a lot, wear decent socks lol.",
-    "topics": [
-     "japan-trip"
-    ],
-    "tags": [
-     "japan-trip"
-    ],
-    "createdAt": 1791914400000
-   },
-   {
-    "id": "n014",
-    "title": "Food I want to try in Osaka",
-    "body": "Takoyaki from a stall in Dotonbori (octopus balls, molten inside, will burn my mouth). Okonomiyaki, the cabbage pancake cooked on a hot plate in front of you. Kushikatsu, deep fried skewers, and the rule is NO double dipping the sauce. Proper tonkotsu ramen at 1am.\n\nAlso convenience store egg sandwiches, everyone online is obsessed. Priya is veggie and even the soup stock usually has fish in it, so learn the phrase for that and print a little card.",
-    "topics": [
-     "japan-trip",
-     "cooking"
-    ],
-    "tags": [],
     "createdAt": 1797292800000
    },
    {
-    "id": "n015",
-    "title": "Things I learned after Tokyo",
-    "body": "Pack less. Coin lockers at stations are great but the big ones are gone by 9am. Hardly any bins on the street so you carry your rubbish around all day. Cash still matters in small restaurants.\n\nIt rained three days out of fourteen, the 500 yen umbrella was the best purchase of the trip. Pocket wifi was pointless, an eSIM would have done it. I'd stay longer in Kyoto and skip the robot cafe. Photos are on the shared drive, need to sort them before mum asks again.",
+    "id": "n003",
+    "title": "Reading a hung process in gdb",
+    "body": "When my two-thread demo froze I attached to the running process with `gdb -p` and ran `thread apply all bt`. The backtrace made the problem obvious: thread one was blocked inside `pthread_mutex_lock` on B while holding A, and thread two was doing the exact reverse. Neither had crashed, so the terminal just sat there.\n\nUseful extras: `info threads`, the lock owner column in newer gdb, and `/proc/<pid>/task/*/stack` if gdb is not installed. I added a tiny timeout watchdog in the lab code so a deadlock prints both thread states before aborting. The fix there was lock ordering, same lesson as [[Too few forks at the round table]].",
     "topics": [
-     "japan-trip"
+     "os-lab"
     ],
     "tags": [
-     "japan-trip",
-     "travel"
-    ],
-    "createdAt": 1794895200000
-   },
-   {
-    "id": "n016",
-    "title": "Beginner strength plan",
-    "body": "Mon / Wed / Fri, full body. Day A: squat, bench, row. Day B: squat, overhead press, deadlift. 3 sets of 5, and only one heavy set of 5 for deadlift. Add 2.5kg each time I get all the reps, drop 10% if I fail three times.\n\nStart with the empty bar even if it feels silly. Rest 2-3 mins between sets, scrolling doesn't count as a stretch. Current: squat 50, bench 37.5, deadlift 70. Goal by summer is bodyweight on the bar.",
-    "topics": [
-     "fitness"
-    ],
-    "tags": [
-     "gym"
-    ],
-    "createdAt": 1792497600000
-   },
-   {
-    "id": "n017",
-    "title": "Knee pain after runs",
-    "body": "Dull ache round the outside of the left one, starts at about 4k, worse going down stairs the day after. Physio at the uni clinic thinks it's IT band / weak hips, not anything torn. Phew.\n\nTold me: cut distance by half for two weeks, side lying leg raises and clamshells every day, foam roll the thigh, replace the shoes (mine have 900km on them, oops). If it's swollen or locking then go back. Ice only if it feels nice, apparently it does not heal anything.",
-    "topics": [
-     "fitness"
-    ],
-    "tags": [
-     "fitness"
-    ],
-    "createdAt": 1790100000000
-   },
-   {
-    "id": "n018",
-    "title": "10k training log",
-    "body": "Race is 14 May, aim is under 55 mins. Wk 1: 3k, 3k, 5k. Wk 2: 4k, 3k intervals, 6k. Wk 3 was rubbish, had a cold and did one slow jog. Wk 4: 5k in 27:40 which is a pb!!\n\nMost runs should be slow enough to talk. One faster session per week max. Long one on Sunday goes up by a km at a time. Stopped for ten days in March because of [[Knee pain after runs]], so the target may slip a bit.",
-    "topics": [
-     "fitness"
-    ],
-    "tags": [
-     "fitness"
-    ],
-    "createdAt": 1795478400000
-   },
-   {
-    "id": "n019",
-    "title": "Protein on a budget",
-    "body": "Target is around 120g a day which sounds impossible but: 3 eggs 18g, tin of tuna 25g, 200g greek yoghurt 20g, lentils 18g a cup, chicken thigh 25g. Powder works out at about 45p per scoop if you buy the huge bag in the sales.\n\nDon't need to eat it within 30 mins of lifting, that's a myth pretty much. Spread over the day is fine. Peanut butter is mostly fat, sadly, so it does not count as much as I hoped.",
-    "topics": [
-     "fitness",
-     "cooking"
-    ],
-    "tags": [
-     "gym",
-     "cooking"
-    ],
-    "createdAt": 1793080800000
-   },
-   {
-    "id": "n020",
-    "title": "Stretching for desk people",
-    "body": "Too many hours bent over the laptop and my neck is wrecked. Routine that takes 8 minutes: cat cow x10, thread the needle each side, hip flexor lunge 45 sec, doorway chest opener, chin tucks against the wall.\n\nAlso raise the screen on some books so I look straight ahead, and get up every 40 mins or so. Did it nine days running and the headaches mostly stopped. Skipped a week in exams and they came right back, so there we go, evidence.",
-    "topics": [
-     "fitness"
-    ],
-    "tags": [],
-    "createdAt": 1790683200000
-   },
-   {
-    "id": "n021",
-    "title": "Group project kickoff",
-    "body": "Building a booking site for uni sports courts. Me: frontend. Dan: API and database. Aisha: auth and deployment. Leo: design plus testing, in theory.\n\nMust haves: see free slots, book, cancel, email confirmation. Nice to have: waiting list, recurring bookings. NOT doing payments, we all agreed, do not let Dan bring it back.\n\nStandup on Discord Tues and Thurs 6pm. Demo in week 10. Use pull requests, nobody pushes to main, at least one person reviews before merging.",
-    "topics": [
-     "web-app"
-    ],
-    "tags": [
-     "webdev"
-    ],
-    "createdAt": 1796061600000
-   },
-   {
-    "id": "n022",
-    "title": "useEffect infinite loop",
-    "body": "Page was firing hundreds of requests a second and Dan's API fell over. Cause: I passed an object literal in the dependency array, it is a brand new object on every render, so the effect runs, sets state, renders again, forever.\n\nFix: depend on the primitive id instead, or memoise the object. Also return a cleanup function that aborts the fetch so old responses don't overwrite newer ones. The eslint rule did actually warn me about it and I'd switched it off. Lesson learned.",
-    "topics": [
-     "web-app"
-    ],
-    "tags": [
-     "react",
-     "webdev"
-    ],
-    "createdAt": 1793664000000
-   },
-   {
-    "id": "n023",
-    "title": "CORS is ruining my life",
-    "body": "Frontend on port 5173, API on 8000, so the browser counts it as a different origin and blocks the response. Postman works because it doesn't care. It's not a frontend bug and no amount of fetch options will fix it.\n\nServer has to send Access-Control-Allow-Origin, and for cookies also Allow-Credentials, in which case you can't use the star. Preflight OPTIONS needs a 200 as well. In dev just use the vite proxy and pretend the problem does not exist.",
-    "topics": [
-     "web-app"
-    ],
-    "tags": [
-     "webdev"
-    ],
-    "createdAt": 1791266400000
-   },
-   {
-    "id": "n024",
-    "title": "Booking clash bug",
-    "body": "Aisha and I both clicked 6pm at the same moment and both got a confirmation email. The code checks if the slot is free, then inserts, and between those two steps someone else can sneak in. Race condition, same idea as the labs.\n\nProper fix is a unique constraint on court + start time in the database and catching the error, not more checks in JS. Show \"someone just took this\" and refresh the list. Dan is adding it, I do the message. Came out of the split in [[Group project kickoff]].",
-    "topics": [
-     "web-app"
-    ],
-    "tags": [],
-    "createdAt": 1796644800000
-   },
-   {
-    "id": "n025",
-    "title": "Deploying the court site",
-    "body": "Static frontend goes on Netlify, API on Render free tier. The free one sleeps after 15 mins so the first request takes ages, so open it before the presentation starts!!\n\nEnv variables must be set in the dashboard, not committed. Aisha found the database password in the git history so we rotated it. Refreshing any page except home gave a 404 until we added a redirect of everything to index.html. Checklist for the demo: wake the server, seed fake bookings, incognito window, phone hotspot as backup.",
-    "topics": [
-     "web-app"
-    ],
-    "tags": [
-     "webdev"
-    ],
-    "createdAt": 1794247200000
-   },
-   {
-    "id": "n026",
-    "title": "Two pointer pattern",
-    "body": "Works when the list is sorted or you are looking at pairs. Start left at 0 and right at the end, move whichever side makes sense, so O(n) instead of the n squared double loop.\n\nDone: two sum II, container with most water, 3sum (sort first, skip duplicates, that bit always catches me out), valid palindrome. Fast and slow version finds cycles in a linked list.\n\nHow to spot it: question says sorted, or asks for a pair/triplet, or wants constant extra space.",
-    "topics": [
-     "interview-prep"
-    ],
-    "tags": [
-     "leetcode"
-    ],
-    "createdAt": 1791849600000
-   },
-   {
-    "id": "n027",
-    "title": "Dynamic programming finally clicked",
-    "body": "Stop trying to see the table straight away. Write the plain recursion first, then notice it is solving the same thing repeatedly, then cache it. Only turn it into a loop if asked.\n\nQuestions to ask: what is the state, what choices do I have at each step, what's the base case. Climbing stairs, house robber, coin change, longest common subsequence, in that order of pain. Knapsack I can do if nobody is watching. Aim for two a day until the [[Mock interview feedback]] session in Nov.",
-    "topics": [
-     "interview-prep"
-    ],
-    "tags": [
-     "leetcode",
-     "interviews"
+     "concurrency",
+     "deadlock",
+     "debugging"
     ],
     "createdAt": 1797228000000
    },
    {
-    "id": "n028",
-    "title": "Mock interview feedback",
-    "body": "Did a practice one with careers and a guy who used to be at Monzo. Good: clear code, tested with an example. Bad: went silent for about four minutes while thinking, jumped into coding before checking the input limits, said \"this is probably wrong\" three times.\n\nDo next time: repeat the question back, say the brute force out loud first, narrate even when stuck, ask for a hint earlier. They care way more about how you think than finishing. Book another in two weeks.",
+    "id": "n004",
+    "title": "Condition variables and lost wakeups",
+    "body": "A condition variable is not a signal you can catch later. It has no memory. My worker checked a queue flag, saw it empty, and called `wait`. The main thread pushed a job and called `signal` just before the worker actually went to sleep. The wakeup landed on nobody, and the worker snoozed forever.\n\nTwo rules fix almost everything. First, guard the predicate with a mutex and wait in a `while (!ready) condition.wait(lock)` loop, never a single `if`. Second, change the shared predicate before signalling. If several workers could be waiting, use `broadcast` or make the signal specific to one slot. Spurious wakeups are allowed by the standard anyway, so the loop earns its keep.",
     "topics": [
-     "interview-prep"
+     "os-lab"
     ],
     "tags": [
-     "interviews"
+     "concurrency"
     ],
-    "createdAt": 1794830400000
+    "createdAt": 1797163200000
    },
    {
-    "id": "n029",
-    "title": "STAR stories",
-    "body": "Situation, task, action, result. Keep each under two minutes and say I, not we.\n\nConflict: Dan wanted payments in the project, I showed the timeline, we agreed a cut list. Failure: wiped the test data the night before a demo, then wrote a restore script. Leadership: ran the freshers coding workshop with 40 people. Learning fast: picked up React in two weeks.\n\nAlways end with a number or what I'd do differently. Practise out loud, they sound fine in my head and awful in my mouth.",
+    "id": "n005",
+    "title": "A lock-free ring buffer",
+    "body": "Single-producer, single-consumer queue with a fixed array and two atomic counters. The producer reads `tail`, checks it is not about to wrap into `head`, writes the slot, then publishes the new `tail` with release ordering. The consumer does the mirror with acquire ordering. No mutex, just cache misses and careful memory order.\n\nI kept head and tail on separate cache lines after watching throughput drop when they shared one. A benchmark on my laptop gave about three times the ops of the mutex version for small messages, but that was one producer and one consumer. Multiple producers need compare-and-swap loops and a story for reclaiming memory, which is much harder. Don't reach for this until profiling says locks are the bottleneck.",
     "topics": [
-     "interview-prep"
-    ],
-    "tags": [
-     "interviews"
-    ],
-    "createdAt": 1792432800000
-   },
-   {
-    "id": "n030",
-    "title": "Grad scheme tracker",
-    "body": "Applied: Bloomberg (online test done), Arm (waiting), Sky (rejected, no feedback, rude). To do: BBC closes 3 Nov, Ocado rolling so go early, Civil Service fast stream has about nine stages, ugh.\n\nCV needs to be one page. Move projects above education, put the court booking link near the top, delete the bit about enjoying films. Cover letter template is in drive but must change the company name, I nearly sent Arm one that said Sky. Follow up after ten working days.",
-    "topics": [
-     "interview-prep"
+     "os-lab"
     ],
     "tags": [],
-    "createdAt": 1790035200000
+    "createdAt": 1797098400000
    },
    {
-    "id": "n031",
-    "title": "Dal that actually works",
-    "body": "200g red lentils, rinse til water is clear, simmer with turmeric and a tin of tomatoes for 25 mins. Separately fry onion, garlic, ginger, cumin seeds and chilli in plenty of oil until properly brown, then tip the sizzling lot over the top. That last step is the whole thing, don't skip it.\n\nSalt at the end, squeeze of lemon. Costs about 60p a portion and freezes great. Nani says my onions are always underdone, 15 mins at least. Good with rice or toast tbh.",
+    "id": "n006",
+    "title": "Reader-writer locks and starvation",
+    "body": "A reader-writer lock lets any number of readers in together, or one writer alone. Nice when reads dominate. The catch is fairness: if new readers keep arriving, they can walk straight past a writer that is already queued. The writer waits while the read count never reaches zero.\n\nThe usual fix is a turnstile queue. Once a writer arrives, later readers wait behind it, so eventually the current readers drain and the writer gets its turn. The cost is more bookkeeping and less read concurrency. On Linux, default pthread rwlocks do not promise writer preference, so check before relying on it. I wrote a test that keeps spawning readers and asserts the writer completes within two seconds.",
     "topics": [
-     "cooking"
+     "os-lab"
     ],
     "tags": [
-     "cooking"
+     "concurrency"
     ],
-    "createdAt": 1795413600000
+    "createdAt": 1797033600000
    },
    {
-    "id": "n032",
-    "title": "Sunday batch cooking",
-    "body": "Two hours and then nothing to think about til Friday. Tray one: chicken thighs w/ paprika. Tray two: whatever veg is dying in the fridge. Big pan of rice, cool it quickly and into the fridge within the hour because rice can make you properly ill.\n\nBoxes: 3 in the fridge, 2 in the freezer. Vary the sauce or you'll hate it by Wednesday: pesto, soy and honey, yoghurt with mint. Roughly £11 for five lunches vs £6 a day on campus. Do the [[Dal that actually works]] on alternate weeks.",
+    "id": "n007",
+    "title": "Gradient descent by hand",
+    "body": "Loss is a bowl and the gradient points uphill. Take the negative slope, scale it by the learning rate, subtract, repeat. We did logistic regression on paper first: derive the partial derivatives, then code one update and compare it with the library. Seeing the same weights after three epochs was strangely satisfying.\n\nLearning rate matters a lot. On the class demo, 0.1 converged smoothly, 0.01 crawled, and 1.0 bounced between opposite walls. Mini-batches trade noisy steps for many more updates per second, and momentum smooths the zigzag. I still get the chain rule wrong on the logistic derivative if I rush, so I write each line out now before touching the keyboard.",
     "topics": [
-     "cooking"
+     "ml-course"
     ],
     "tags": [
-     "cooking"
+     "machine-learning",
+     "ml"
     ],
-    "createdAt": 1793016000000
+    "createdAt": 1796968800000
    },
    {
-    "id": "n033",
-    "title": "Sourdough attempt no. 3",
-    "body": "Looked like a frisbee. Starter was not ready, it should double in 4-6 hours and float in water, mine just sat there sulking. Kitchen is about 17 degrees so everything takes way longer than the recipe says.\n\nNext go: feed it twice the day before, put the bowl in the oven with only the light on, stop adding flour when it's sticky, use wet hands instead. Bake in the casserole with the lid on for 20 mins then off. Tasted nice though, good toasted.",
+    "id": "n008",
+    "title": "When the model memorises the training set",
+    "body": "Plot training and validation loss on the same axes and the problem is obvious. Training loss keeps sliding toward zero while validation loss bottoms out and then climbs back up. The model is memorising quirks instead of learning the pattern. A degree-15 polynomial fitted ten points perfectly and was hopeless between them.\n\nRegularisation is the toolbox: more data, a smaller model, early stopping, dropout, weight decay. L2 shrinks weights smoothly; L1 can push some to exactly zero. My best run stopped at epoch 17 even though training had not finished. The rule from lecture stuck with me: if training accuracy is perfect, be suspicious rather than proud. The step-by-step update lives in [[Gradient descent by hand]].",
     "topics": [
-     "cooking"
+     "ml-course"
+    ],
+    "tags": [
+     "machine-learning",
+     "ml"
+    ],
+    "createdAt": 1796904000000
+   },
+   {
+    "id": "n009",
+    "title": "Digit classifier coursework log",
+    "body": "MNIST again, target was 97%. Logistic regression reached about 92%. A tiny two-layer network with 128 hidden units got 97.8 after ten epochs, which was enough. A small convolutional model hit 99.1 on my laptop, but the report has to justify every layer and training minute, so I kept the simpler one and explained the trade-off.\n\nThe confusion matrix is mostly 4s read as 9s and 7s read as 1s. Some of the training images are barely legible to me too. I fixed the random seed, saved the worst errors as a grid, and compared the epoch curves before writing the discussion. Related to [[When the model memorises the training set]].",
+    "topics": [
+     "ml-course"
+    ],
+    "tags": [
+     "machine-learning",
+     "ml"
+    ],
+    "createdAt": 1796839200000
+   },
+   {
+    "id": "n010",
+    "title": "Precision, recall and the useless 99%",
+    "body": "If one percent of screenings are positive, a model that always says healthy is 99% accurate and helps nobody. Accuracy hides the interesting class. Write out the two-by-two table and look at precision and recall instead.\n\nPrecision asks: of everything we flagged, how much was right? Recall asks: of the real cases, how many did we find? F1 combines them with a harmonic mean. A spam filter can tolerate missed spam, so it wants high precision. Screening wants high recall even if it sends healthy people for extra tests. I still mix the names up, so the mnemonic is: precision is about the predictions, recall is about reality.",
+    "topics": [
+     "ml-course"
+    ],
+    "tags": [
+     "machine-learning",
+     "ml"
+    ],
+    "createdAt": 1796774400000
+   },
+   {
+    "id": "n011",
+    "title": "Choosing k without an elbow",
+    "body": "K-means is simple: pick k centres, assign every point to the nearest one, move each centre to the average of its points, repeat until the assignments stop changing. It always converges, but it can settle on a poor local answer, so run it several times with different starts and keep the lowest inertia.\n\nChoosing k is the hard part. The elbow plot on our coursework data looked like a smooth ramp with no corner. The silhouette score was more useful, though still only a hint. Standardise features first, because one column measured in pounds can dominate another measured in metres. My elongated two-moon dataset split terribly: k-means assumes round-ish clusters and gets confused when they are long and curved.",
+    "topics": [
+     "ml-course"
     ],
     "tags": [],
-    "createdAt": 1790618400000
+    "createdAt": 1796709600000
    },
    {
-    "id": "n034",
-    "title": "One pan pasta",
-    "body": "Everything goes in cold: spaghetti, cherry toms halved, sliced garlic, chilli flakes, basil, olive oil, just over a litre of water per 350g. Boil hard and keep stirring for about 9 mins until the liquid turns into a glossy sauce. Salt less than you think, since it all stays in there.\n\nPurists will be angry. Good add ins: spinach at the end, tin of chickpeas, anchovies if Priya isn't eating. Total time 15 mins, one pot, one wooden spoon. Emergency deadline week dinner sorted.",
+    "id": "n012",
+    "title": "A tiny transformer decoder",
+    "body": "Decoder-only transformer on a small text corpus. Each token becomes an embedding plus a positional vector, then goes through masked self-attention and a feed-forward block. The causal mask stops position five from cheating by looking at position six. Multiple heads let the model track different relationships at once.\n\nI trained it to predict the next token with cross-entropy loss, then generated text one token at a time and cached the past keys and values. First outputs were nonsense punctuation; after a few hundred steps it copied names and paired brackets. The whole thing is fewer than a hundred lines once attention is written out, but shapes still bite me every time.",
     "topics": [
-     "cooking"
+     "ml-course"
     ],
     "tags": [
-     "cooking"
+     "machine-learning",
+     "ml"
     ],
-    "createdAt": 1795996800000
+    "createdAt": 1796644800000
    },
    {
-    "id": "n035",
-    "title": "Knife skills and burns",
-    "body": "Cousin who's a chef watched me do an onion and was horrified. Claw grip, fingertips tucked behind the knuckles, blade slides against them. Leave the root on so it holds together. Damp cloth under the board so it doesn't slide about.\n\nA blunt one is more dangerous as you push harder, so get it sharpened, the market guy does it for £4. For burns: 20 mins of cool running water, no butter, no ice, cling film over. Handles of pans turned inwards, learned that the bad way.",
+    "id": "n013",
+    "title": "An effect that never stops fetching",
+    "body": "The page sent hundreds of requests a second and the API fell over during the demo. The component passed an object literal into the `useEffect` dependency array. On every render that object is a brand-new reference, so the effect runs, sets state, triggers a render, creates another new object, and around it goes.\n\nThe fix was to depend on the primitive id, or memoise the object if it truly belongs together. I also returned a cleanup function that aborts the in-flight fetch with `AbortController`, otherwise an old response can overwrite a newer one. The lint rule had literally warned me and I had disabled it with a comment. Now the comment says why the value is stable instead. Similar race behaviour in [[Two clicks, one court booking]].",
     "topics": [
-     "cooking"
-    ],
-    "tags": [],
-    "createdAt": 1793599200000
-   },
-   {
-    "id": "n036",
-    "title": "Mould in the bathroom",
-    "body": "Back again behind the shower and now creeping towards the window. Agency said \"open a window\", there is a window, it doesn't open, that is the actual issue. Sent photos on 4 Nov and 11 Nov, no reply to the second.\n\nStudent union advice: always in writing, give a deadline of 14 days, then go to the council's environmental health. Don't stop paying rent. Meanwhile wipe with the proper spray not bleach, and run the dehumidifier we borrowed from Leo's mum. Keep receipts.",
-    "topics": [
-     "flat"
+     "web-project"
     ],
     "tags": [
-     "flat"
-    ],
-    "createdAt": 1791201600000
-   },
-   {
-    "id": "n037",
-    "title": "Bills split spreadsheet",
-    "body": "Four of us. Energy approx £148/month in winter, wifi £29, water £34, so about £53 each. I pay energy, Priya wifi, Tom water, then settle up on the 1st using Splitwise so nobody is chasing.\n\nTom was away all of December and wants to pay less. Fair on electric, not on the fixed stuff? We said he skips half the usage part. TV licence: we only stream so not needed, I think, check. Meter reading: send a photo to the chat on the last day.",
-    "topics": [
-     "flat"
-    ],
-    "tags": [
-     "flat"
+     "react",
+     "web-development",
+     "debugging"
     ],
     "createdAt": 1796580000000
    },
    {
-    "id": "n038",
-    "title": "House rules we agreed",
-    "body": "Meeting after the Great Pan Incident. Wash up within 24 hrs, or it goes in a box outside your door. Rota: kitchen, bathroom, bins, week off, rotates every Sunday. Bins are Tuesday night, recycling alternate weeks.\n\nQuiet after 11 on weeknights. Guests fine, more than two nights running then ask. Thermostat 18, between 7-9 and 5-10, jumpers exist. Shared: oil, salt, loo roll, washing liquid, £5 each in the kitty. Everyone actually signed it, Tom drew a duck. Money stuff lives in [[Bills split spreadsheet]].",
+    "id": "n014",
+    "title": "CORS blocked the session cookie",
+    "body": "Frontend on 5173 and API on 8000 count as different origins. The browser sent the preflight, got no usable approval, and blocked the response. Postman worked perfectly, which fooled me into thinking the problem was in my fetch call. It was not.\n\nThe server has to reply with `Access-Control-Allow-Origin` set to the exact frontend origin and `Access-Control-Allow-Credentials: true`. A wildcard star is forbidden when credentials are included. The preflight `OPTIONS` request also needs to succeed and list the headers you send. Cookies need `SameSite` and usually `Secure`. In development I now use a Vite proxy so the two ports look like one origin. When we deployed, the same variables had to be set again, see [[Deploying to a sleepy free tier]].",
     "topics": [
-     "flat"
+     "web-project"
     ],
     "tags": [
-     "flat"
+     "backend",
+     "web-development",
+     "debugging"
     ],
-    "createdAt": 1794182400000
-   },
-   {
-    "id": "n039",
-    "title": "Viewing checklist for next year",
-    "body": "Start looking in January, not November, the panic is made up by agents. At the viewing: run the shower, flush, check signal in each bedroom, look behind furniture for damp, count the plugs, open every window. Ask the current tenants when the agent isn't listening, that's the best info.\n\nFind out: is deposit protected, what's the EPC rating, who fixes stuff and how fast. Walk the route to campus at night too. Not doing a ground floor front bedroom again. Lesson came from [[Mould in the bathroom]].",
-    "topics": [
-     "flat"
-    ],
-    "tags": [],
-    "createdAt": 1791784800000
-   },
-   {
-    "id": "n040",
-    "title": "Boiler keeps cutting out",
-    "body": "Shows F1 and goes cold, usually mid shower, obviously. F1 = low pressure. Gauge was at 0.4, should be 1 to 1.5 when cold.\n\nTo top up: two little black valves underneath on the silver hose, open both slowly, watch the needle, close both at 1.2, press reset. Tom did it first time and went up to 3, don't do that. If it needs doing more than once a month there's a leak somewhere, so report it. Engineer is booked for Thursday between 8 and 1, someone needs to be in.",
-    "topics": [
-     "flat"
-    ],
-    "tags": [
-     "flat"
-    ],
-    "createdAt": 1797163200000
-   }
-  ]
- },
- {
-  "persona": "grad-researcher",
-  "vocab": [
-   "thesis",
-   "writing",
-   "fieldwork",
-   "field-work",
-   "stats",
-   "statistics",
-   "r-code",
-   "reading-group",
-   "teaching",
-   "conference",
-   "grants",
-   "funding",
-   "garden",
-   "birds"
-  ],
-  "topics": [
-   "thesis",
-   "wetland-survey",
-   "stats-analysis",
-   "reading-group",
-   "teaching",
-   "conference",
-   "grants",
-   "allotment"
-  ],
-  "notes": [
-   {
-    "id": "n041",
-    "title": "Chapter 2 outline",
-    "body": "Order I agreed with Ingrid: study area, survey design, detection probability, covariates, limitations. Roughly 8k words, no more. The map goes first because nobody can follow anything until they know where the pools are.\n\nDetection deserves its own section, the examiner from Leeds works on precisely that. Put the pilot season in an appendix.\n\nStill missing: permit numbers, table of visit dates, justification for the 200 m radius. Write the boring paragraphs first on low energy days and save the argument for mornings.",
-    "topics": [
-     "thesis"
-    ],
-    "tags": [
-     "thesis",
-     "writing"
-    ],
-    "createdAt": 1794765600000
-   },
-   {
-    "id": "n042",
-    "title": "Supervision 12 Oct",
-    "body": "Ingrid read the intro on the train. Main comment: the actual question turns up on page 6, move it to page 1. Too much throat clearing about global decline, everyone knows. She likes the water level idea, wants it to be the spine of the whole thing.\n\nCut the section on policy or make it a proper discussion point. Stop writing \"it is interesting to note\".\n\nAgreed: new intro by the 26th, two figures for chapter 3, and I take a real weekend off. She noticed I look tired. Fair.",
-    "topics": [
-     "thesis"
-    ],
-    "tags": [
-     "thesis"
-    ],
-    "createdAt": 1792368000000
-   },
-   {
-    "id": "n043",
-    "title": "Writing routine that holds up",
-    "body": "90 minutes before email, phone in the other room, stop mid sentence so there's somewhere to start tomorrow. Target is 400 words, not a masterpiece. On bad days I edit captions or fix references, it still counts.\n\nTracked it for five weeks: 21 of 25 days done, about 9,300 words, of which maybe six thousand survive. The afternoons are useless for prose so that's when I do code and admin.\n\nWhat breaks it: meetings at 9, and reading the news first. Use the plan from [[Chapter 2 outline]] so I never face a blank page.",
-    "topics": [
-     "thesis"
-    ],
-    "tags": [
-     "writing"
-    ],
-    "createdAt": 1789970400000
-   },
-   {
-    "id": "n044",
-    "title": "Reference manager mess",
-    "body": "Zotero has 1,140 items and at least 90 are the same thing twice. Merged by DOI first, then title by eye. Half of the grey literature has no year, so it prints as n.d. and looks sloppy.\n\nThe Word plugin corrupted the bibliography when I pasted from the old draft. Fix: unlink the pasted text, reinsert properly. Keep one master doc only!!\n\nUniversity style wants initials after surname, journal names in full. Back up the library folder weekly, not just the sync. Spent a whole Thursday on this, never again.",
-    "topics": [
-     "thesis"
-    ],
-    "tags": [],
-    "createdAt": 1795348800000
-   },
-   {
-    "id": "n045",
-    "title": "Timeline to submission",
-    "body": "Funding stops end of September, so working backwards: full draft to Ingrid 1 July, comments back by 20 July, final figures and formatting in August, print and submit by 12 Sept. Leaves about two weeks of slack, which will vanish.\n\nChapter 3 is the risk since the models aren't settled. Chapter 5 is mostly thinking, can't be rushed but can't be started without 3 either. The one on methods is closest, see [[Chapter 2 outline]].\n\nViva roughly three months later. External still to be nominated, the form takes six weeks, do it in May.",
-    "topics": [
-     "thesis"
-    ],
-    "tags": [
-     "thesis"
-    ],
-    "createdAt": 1792951200000
-   },
-   {
-    "id": "n046",
-    "title": "Dawn count at North Pool",
-    "body": "On site 05:10, fog until nearly seven so the first two point counts are probably worthless for distance. 2 degrees, no wind. Lapwing 34, redshank 11, snipe 3 (heard drumming), one bittern booming from the reedbed!! First this year.\n\nCattle had got in through the broken gate by point 6 and flushed everything, marked as disturbed. Repeat it on Thursday if the forecast holds.\n\nWet to the knee crossing the ditch, the plank has gone. Bring a new one. Thermos leaked into the clipboard bag.",
-    "topics": [
-     "wetland-survey"
-    ],
-    "tags": [
-     "fieldwork",
-     "birds"
-    ],
-    "createdAt": 1790553600000
-   },
-   {
-    "id": "n047",
-    "title": "Kit list for the marsh",
-    "body": "Scope and tripod, bins, spare batteries, GPS, recording sheets printed on waterproof paper plus two pencils because pens die in the cold. Range finder. Waders and the repair patch. Whistle, first aid kit, charged phone, and the laminated permission letter since the farmer's brother never remembers me.\n\nText Jonas the grid ref and expected return time, every single time. If no message by noon he calls.\n\nDry socks in the car. Flask, double the food I think I need. Head torch for the walk in, red light mode.",
-    "topics": [
-     "wetland-survey"
-    ],
-    "tags": [
-     "field-work"
-    ],
-    "createdAt": 1795932000000
-   },
-   {
-    "id": "n048",
-    "title": "Water level loggers",
-    "body": "Six pressure loggers in dipwells, reading every 60 minutes, plus one in the shed for air pressure so it can be subtracted. Download every eight weeks with the optical cable, which is fussy and hates moisture.\n\nNo. 4 gave a flat line from 3 March, either it's clogged with silt or the battery went. Pulled it, cleaned it, put it back, seems ok for now. Measure by hand with the tape on each visit as a check, and note the time to the minute.\n\nDatum: top of pipe, NOT the ground, I got that wrong in year one.",
-    "topics": [
-     "wetland-survey"
-    ],
-    "tags": [
-     "fieldwork"
-    ],
-    "createdAt": 1793534400000
-   },
-   {
-    "id": "n049",
-    "title": "Nest camera results",
-    "body": "Eight cameras over 23 wader nests. Fourteen hatched, six were predated, three trampled by cows. Of the six: fox four times, always between 1 and 4 am, one badger, one crow in full daylight looking very pleased with itself.\n\nNests nearer the dry bank did worse, which fits the idea that high water keeps mammals off. Tiny sample though, so don't oversell it. Compare with depth from [[Water level loggers]].\n\nInfrared flash didn't seem to bother the sitting birds. 11,000 images of grass moving, must automate that.",
-    "topics": [
-     "wetland-survey"
-    ],
-    "tags": [
-     "birds"
-    ],
-    "createdAt": 1791136800000
-   },
-   {
-    "id": "n050",
-    "title": "Access problems with the farmer",
-    "body": "Mr Haddon stopped me at the gate, fairly cross. Somebody left it open last week and fourteen heifers ended up on the road. It wasn't us, but he doesn't care and I understand why. Apologised anyway, brought cake on Wednesday, which helped a lot.\n\nNew arrangement: park by the barn and not on the verge, ring the evening before, no visits during silage cutting in late May. He'd like a copy of the results in plain English, and honestly he should get one.\n\nTell everyone on the team incl. the two volunteers.",
-    "topics": [
-     "wetland-survey"
-    ],
-    "tags": [],
     "createdAt": 1796515200000
    },
    {
-    "id": "n051",
-    "title": "Poisson or negative binomial",
-    "body": "Dispersion came out as 4.7 and for a Poisson it ought to be near 1. So standard errors would be far too small and everything looks significant. Negative binomial adds a parameter for the extra spread, and AIC drops by 210, which isn't subtle.\n\nQuasi-Poisson is an option too but then there's no likelihood, so no AIC comparisons.\n\nCheck whether the overdispersion is real or just one missing covariate, e.g. the site with the huge winter flock. Code is in 03_models.R, glm.nb from MASS or glmmTMB.",
+    "id": "n015",
+    "title": "Two clicks, one court booking",
+    "body": "Two people clicked the same court slot within milliseconds and both got confirmations. The handler checked whether the slot was free, then inserted a booking. Between those two statements the other request could also see it free and insert. Classic check-then-act race, straight out of the operating systems lab.\n\nAdding a JavaScript lock in one server process is not enough if you ever run two instances. The real fix is a unique database constraint on court and start time. Insert, catch the duplicate error, and return a clear conflict response so the UI can refresh the slot and offer the next one. I also added an idempotency key for retries. I wrote the error copy and Dan wrote the transaction.",
     "topics": [
-     "stats-analysis"
+     "web-project"
     ],
     "tags": [
-     "stats",
-     "r-code"
+     "backend",
+     "web-development",
+     "concurrency"
     ],
-    "createdAt": 1794117600000
+    "createdAt": 1796450400000
    },
    {
-    "id": "n052",
-    "title": "Random effects explained to myself",
-    "body": "I went to each of 18 pools ten times, so it's not 180 separate facts. Pools differ for reasons I never measured. Give each one its own intercept, drawn from a common distribution, and the model knows the visits belong together.\n\nYear as random? Only three levels, too few to estimate a variance, so put it as fixed. Martin was firm on this.\n\nShrinkage: places with few data get pulled towards the average, and that's a feature. Report variance components, not only the p values. Goes with [[Poisson or negative binomial]].",
+    "id": "n016",
+    "title": "A booking form nobody can tab through",
+    "body": "The date picker was a `div` with an `onClick`, so keyboard users could not reach it at all. Focus vanished whenever the modal opened. Labels were placeholders that disappeared as soon as you typed, and the error message was only red text with no live announcement.\n\nWinter fixed the markup: real buttons, associated labels, a focus trap that cycles through the dialog, and `aria-live` for submit errors. I tested the whole booking flow with the mouse unplugged and found three more traps. Colour contrast failed on the disabled state too. It added half a day, but the form now works with Tab, Enter and a screen reader. Worth doing before user testing rather than after.",
     "topics": [
-     "stats-analysis"
+     "web-project"
     ],
     "tags": [
-     "statistics"
+     "react",
+     "web-development"
     ],
-    "createdAt": 1791720000000
+    "createdAt": 1796385600000
    },
    {
-    "id": "n053",
-    "title": "Too many zeros",
-    "body": "41% of the snipe counts are 0. Two ways to get one: the species truly isn't there, or it was sat in the rushes and I missed it. Those are different things and ought to be modelled separately.\n\nOptions: zero inflated, hurdle, or a proper occupancy / N-mixture model using the repeat visits. The last suits my design and gives detection probability as well, approx 0.35 per visit for snipe which is depressing.\n\nDHARMa test first though, perhaps plain NB already copes. Don't reach for the fancy thing before checking.",
+    "id": "n017",
+    "title": "Deploying to a sleepy free tier",
+    "body": "Static frontend goes on Netlify and the API on a free hosting tier that sleeps after fifteen idle minutes. The first request takes ages while it wakes up, so somebody has to open the site ten minutes before the presentation. We learned that in front of the whole class.\n\nEnvironment variables live in the dashboard, never in git. Aisha found a database password in the old commit history, so we rotated it and moved the secrets. Refreshing any nested route gave a 404 until we added a rewrite of everything to `index.html`. The demo checklist is now: wake the API, seed a few bookings, load in a private window, and have a phone hotspot ready. The cookie problem came back here until the exact frontend origin was configured.",
     "topics": [
-     "stats-analysis"
+     "web-project"
     ],
     "tags": [
-     "stats"
+     "react",
+     "web-development",
+     "backend"
     ],
-    "createdAt": 1797098400000
+    "createdAt": 1796320800000
    },
    {
-    "id": "n054",
-    "title": "ggplot figure settings",
-    "body": "One theme file, sourced everywhere: theme_classic, base size 11, axis text 9, no gridlines. Colours from viridis so it survives greyscale printing and colourblind readers. Width 160 mm for full page, 80 for single column, 300 dpi, save as pdf where possible.\n\nShow raw points behind the fitted line, always. Ribbon = 95% interval, say so in the caption. y axis starts at zero for counts.\n\nStop fiddling with fonts at 11pm. Ingrid wanted panel labels a, b, c in the top left corner.",
+    "id": "n018",
+    "title": "Loading skeletons and optimistic updates",
+    "body": "A spinner that appears for 150 milliseconds looks like a glitch. We swapped the booking list spinner for grey skeleton rows that match the final layout, so the page stops jumping when data arrives. Screen readers get a polite busy announcement instead of a silent change.\n\nFor cancelling a booking I tried optimistic updates: remove the row immediately, call the API, and put it back with an error toast if the request fails. It feels instant, but you have to disable the button while the request is pending and ignore late responses from an older click. We also added a retry button for failed loads. Feels much smoother than blocking the whole page on every request.",
     "topics": [
-     "stats-analysis",
-     "thesis"
-    ],
-    "tags": [
-     "r-code"
-    ],
-    "createdAt": 1794700800000
-   },
-   {
-    "id": "n055",
-    "title": "Model won't converge",
-    "body": "\"Model failed to converge with max|grad| = 0.08\". Panicked, then went through the list. Scale the continuous predictors (depth in mm against proportion of rush cover was the culprit, wildly different sizes). Try a different optimiser, bobyqa. Drop the random slope, with 18 groups it's asking too much.\n\nAfter scaling it ran in four seconds and the estimates barely moved. So it was numerical not biological.\n\nWrite down the version of every package. Restart the session before believing anything. See also [[Random effects explained to myself]].",
-    "topics": [
-     "stats-analysis"
+     "web-project"
     ],
     "tags": [],
-    "createdAt": 1792303200000
+    "createdAt": 1796256000000
    },
    {
-    "id": "n056",
-    "title": "Reading group: occupancy paper",
-    "body": "We did MacKenzie 2002. Central point: not seeing something is not the same as it being absent, and if you go back several times you can estimate both at once. Very clean, only 8 pages, why can't all papers be like this.\n\nDiscussion: closure assumption, is it realistic for mobile animals over a season? Jonas says you can read it as \"use\" and not presence. Mei asked how many repeats are sufficient, answer is at least three when detection is low.\n\nDirectly relevant for me, cite in chapter 2. Next week Mei picks.",
+    "id": "n019",
+    "title": "Dynamic programming: memo or table?",
+    "body": "Dynamic programming is just careful caching. Start with a recursive solution, notice the same subproblem appears again and again, and store each answer in a memo keyed by the state. Before recursing, check the cache; after computing, save the result. The base case stops the recursion.\n\nThe bottom-up version of dynamic programming fills the same dp array from small subproblems outward, so every recurrence dependency is ready before it is needed. Decide what each array index means, write the recurrence, and set the base row. For coin change or climbing stairs, keep the last two values instead of the whole array. Both memoisation and tabulation solve the same problem; pick recursion when the state graph is sparse, and iteration when you want a flat loop.",
     "topics": [
-     "reading-group"
-    ],
-    "tags": [
-     "reading-group"
-    ],
-    "createdAt": 1789905600000
-   },
-   {
-    "id": "n057",
-    "title": "Reading group: rewilding debate",
-    "body": "Two opinion pieces, one evangelical, one grumpy. The room split about evenly. For: cheap, self sustaining, public loves it. Against: vague goals so you can't ever fail, and some rare species need constant grazing and cutting by people.\n\nLucia made the best point, that who lives there matters and neither author asked them. Beavers took up twenty minutes, as usual.\n\nI ended up in the middle, \"set a direction, not an endpoint\". Good material for a seminar with second years, they'd enjoy fighting over it.",
-    "topics": [
-     "reading-group"
-    ],
-    "tags": [
-     "reading-group"
-    ],
-    "createdAt": 1795284000000
-   },
-   {
-    "id": "n058",
-    "title": "How to read a paper quickly",
-    "body": "Martin's method. First pass: title, abstract, figures, last paragraph of the intro. Then write down in one sentence what they claim. Only then decide whether to carry on, and most of the time the answer's no.\n\nSecond pass: methods, with the question \"would I believe this if I disliked the result?\". Third pass only for those I'll build on.\n\nNotes go straight in the template: claim, evidence, doubt, use for me. Five lines. I've stopped highlighting, it only feels like work. Use it for [[Reading group: occupancy paper]] style sessions.",
-    "topics": [
-     "reading-group"
+     "algorithms"
     ],
     "tags": [],
-    "createdAt": 1792886400000
+    "createdAt": 1796191200000
    },
    {
-    "id": "n059",
-    "title": "Reading group: replication in ecology",
-    "body": "Survey of several hundred ecologists, and a majority admitted to leaving out non significant results or rounding p values. Not fraud, just habits. Uncomfortable silence round the table, then everybody confessed something small.\n\nWhat we might do: write the analysis plan before looking, share code along with the data, report effect sizes, keep a log of each model tried. Preregistering field studies is awkward since weather wrecks plans, though a time stamped doc is better than nothing.\n\nI'm going to put mine on OSF this month. Holding myself to it here.",
+    "id": "n020",
+    "title": "Building a DP table bottom up",
+    "body": "The bottom-up version of dynamic programming trades recursion for an array. Decide what each index means, allocate one extra row or column for the empty prefix, and initialise the base cases from the problem statement. Then loop in an order that guarantees every dependency has already been computed. Read the recurrence straight off the memoised version.\n\nFor climbing stairs or the minimum number of coins, the transition only looks back one or two cells, so you can keep two variables instead of the whole dp array. That space trick is worth knowing, but write the full array first so you can print it while debugging. When the transition depends on two indices, use a grid and remember the extra border.",
     "topics": [
-     "reading-group"
+     "algorithms"
     ],
-    "tags": [
-     "reading-group",
-     "statistics"
-    ],
-    "createdAt": 1790488800000
+    "tags": [],
+    "createdAt": 1796126400000
    },
    {
-    "id": "n060",
-    "title": "Lab meeting rota and snacks",
-    "body": "Wednesdays 4pm, room 2.14, the projector needs the old adaptor. Order this term: Mei, Jonas, me, Lucia, Martin, then loop round. Chooser sends the pdf by Friday and opens with a five minute summary, no slides.\n\nSnack person is whoever chose the week before. Lucia can't have nuts, please read labels. Last time there were three packets of the same custard creams.\n\nRule we agreed: start with something good about the paper before tearing it apart. Finish at five, actually finish. Pub optional, see [[Reading group: rewilding debate]] for why that is dangerous.",
+    "id": "n021",
+    "title": "Classic DP problems: coins and robber",
+    "body": "Coin change is the classic dynamic programming problem: let `dp[a]` be the minimum number of coins to make amount a, set `dp[0] = 0`, and try every coin that fits: `dp[a] = min(dp[a], dp[a - coin] + 1)`. Iterating amounts left to right allows a coin to be reused. House robber is the other dynamic programming recurrence: at each house choose between skipping it and taking it plus the best answer from two houses back.\n\nThe recurrence is usually short. The hard part is writing the state in words and checking the base case. I keep a small dp array of index, meaning and transition beside the code. More on the top-down version in [[Dynamic programming: memo or table?]].",
     "topics": [
-     "reading-group"
+     "algorithms"
+    ],
+    "tags": [],
+    "createdAt": 1796061600000
+   },
+   {
+    "id": "n022",
+    "title": "Graph search: queue or stack?",
+    "body": "A queue gives breadth-first search: explore everything at distance one, then distance two. That is why BFS finds shortest paths in an unweighted graph. A stack gives depth-first search: plunge down one path and backtrack when stuck, which is handy for connected components, cycle checks and topological sorting.\n\nMark a node visited when you enqueue or push it, not when you pop it, or duplicates explode. Store adjacency lists rather than an n by n matrix unless the graph is dense. Complexity is O(vertices + edges). For grids, BFS layers become your distance table. For recursion, watch the call stack on large inputs. I keep a tiny graph drawn on the corner of the page while coding to trace the frontier.",
+    "topics": [
+     "algorithms"
+    ],
+    "tags": [],
+    "createdAt": 1795996800000
+   },
+   {
+    "id": "n023",
+    "title": "Binary search on the answer",
+    "body": "Instead of searching an array, search the range of possible answers. For shipping packages within days, the answer is between the heaviest item and the total weight. Check whether a proposed capacity works in one greedy pass, then move the upper or lower bound. The predicate has to be monotonic: if capacity x works, anything bigger also works.\n\nWrite the loop with explicit half-open bounds and test the empty and single-element cases. Classic traps are integer overflow in the midpoint and off-by-one updates that loop forever. Same pattern solves eating bananas, splitting arrays, and minimising maximum load. The hard part is proving the check function is correct; once it is, the search is mechanical.",
+    "topics": [
+     "algorithms"
+    ],
+    "tags": [],
+    "createdAt": 1795932000000
+   },
+   {
+    "id": "n024",
+    "title": "Merge intervals without a whiteboard",
+    "body": "Sort intervals by start time first. That single step makes the rest easy. Walk through and keep the current merged block. If the next start is at or before the current end, extend the end to the larger of the two ends. Otherwise push the finished block and start a new one.\n\nWatch the boundary: [1, 3] and [3, 5] touch, and whether they merge depends on the definition in the prompt. I missed that in a practice question and got a wrong answer on one test. The related insert-interval version can be done in one pass without sorting: add everything ending before the new interval, merge overlaps, then append the rest. Sweep-line problems use the same sorted-events idea.",
+    "topics": [
+     "algorithms"
     ],
     "tags": [],
     "createdAt": 1795867200000
    },
    {
-    "id": "n061",
-    "title": "Seminar plan: food webs",
-    "body": "50 minutes, 22 second years. Start with 5 mins: what did you have for breakfast, draw the chain back to the sun. Then cards with 20 pond species, groups of four lay out the links using string on the floor. Remove one species, and see what falls over.\n\nThey got loud, in a good way. The pike always gets blamed for everything. Finish by asking what the diagram can't show: strength of links, seasons, parasites.\n\nBring more string and tape. Last year's group needed longer for the cards, so cut the recap.",
+    "id": "n025",
+    "title": "Bouldering footwork drills",
+    "body": "Silent feet is the drill: place each foot on a hold without a sound, and don't readjust once it lands. Do easy problems slowly with three seconds per hand and foot move. It exposes how often I slap the wall in a panic. The aim is to trust the rubber and put the toe where it can push.\n\nOther basics: flag the outside edge to stop swinging, drop the knee on overhangs, and keep hips close to the wall. I spend ten minutes at the start of a session traversing a low wall, then repeat one easy route with perfect placement. When a move feels hard, check the feet before blaming grip. This is the foundation for every harder move.",
     "topics": [
-     "teaching"
+     "climbing"
     ],
     "tags": [
-     "teaching"
+     "climbing"
     ],
-    "createdAt": 1793469600000
-   },
-   {
-    "id": "n062",
-    "title": "Marking 60 lab reports",
-    "body": "Twelve minutes each, ten per sitting, then walk round the block. Read three first without giving any numbers so I know the range. Then use the rubric: question 10, methods 20, results 30, discussion 30, presentation 10.\n\nSame faults over and over: \"proves\", graphs without units, conclusion unrelated to results. Made a comment bank with ten snippets and it saved hours.\n\nRe-mark the first five at the end since I'm always harsher when fresh. Deadline to return is the 18th, moderation sample of six goes to Martin.",
-    "topics": [
-     "teaching"
-    ],
-    "tags": [
-     "teaching"
-    ],
-    "createdAt": 1791072000000
-   },
-   {
-    "id": "n063",
-    "title": "Quiet seminar group",
-    "body": "Friday group of 14, total silence, all looking at their shoes. Asked Lucia, who has done this for years. Her tips: wait longer than is comfortable, count to ten. Let them write for two minutes first, then pairs, then the room. Don't answer your own question.\n\nTried it and by week 4 half were talking. Name cards helped, so does sitting down instead of looming at the front.\n\nOne student emailed to say she likes to be warned before being called on. Easy to do, should have thought of that. Contrast with [[Seminar plan: food webs]], never an issue there.",
-    "topics": [
-     "teaching"
-    ],
-    "tags": [],
-    "createdAt": 1796450400000
-   },
-   {
-    "id": "n064",
-    "title": "Extensions and worried students",
-    "body": "Had a second year in tears after class, family illness, three deadlines in one week. Not my job to judge evidence, and also not my job to be a counsellor. What I do: listen, be kind, send the link for mitigating circumstances, and tell her personal tutor with her permission.\n\nI can't grant extra days myself, only the office can, up to 7 without paperwork. Wellbeing has same day slots if you ring at nine.\n\nFollowed up by email the next morning. She got the extension. Write down what was said and when.",
-    "topics": [
-     "teaching"
-    ],
-    "tags": [
-     "teaching"
-    ],
-    "createdAt": 1794052800000
-   },
-   {
-    "id": "n065",
-    "title": "Field course risk assessment",
-    "body": "Taking 30 first years to the marsh in May. Hazards: deep water, ticks, sun, cattle, one narrow road, somebody's forgotten inhaler. Ratio has to be 1 staff to 10. Need two first aiders, me and Jonas.\n\nForm has to be in six weeks ahead or insurance isn't valid. Collect medical info and emergency contacts in confidence. Every group has a phone and knows the meeting place by the hide.\n\nWellies: the dept has 25 pairs, mostly size 9 for reasons unknown. Plan B in heavy rain is the museum. Tell the farmer.",
-    "topics": [
-     "teaching",
-     "wetland-survey"
-    ],
-    "tags": [
-     "teaching",
-     "fieldwork"
-    ],
-    "createdAt": 1791655200000
-   },
-   {
-    "id": "n066",
-    "title": "Abstract for Lisbon",
-    "body": "250 words, due 31 Jan. Draft: Managers raise water levels to help breeding waders but how high is enough? We counted birds at 18 pools across three seasons, with hourly depth. Nest survival rose with depth up to around 20 cm and then levelled off. Keeping water high through May matters more than in March.\n\nLucia says put the number in the title. Ask for a talk but tick \"poster accepted\" as well.\n\nStudent rate is cheaper if I join the society first, £35. Ingrid needs to approve the author order.",
-    "topics": [
-     "conference"
-    ],
-    "tags": [
-     "conference",
-     "writing"
-    ],
-    "createdAt": 1797033600000
-   },
-   {
-    "id": "n067",
-    "title": "Talk rehearsal notes",
-    "body": "12 minutes plus 3 for questions. First go was 17. Cut the literature slide and the second map, nobody will miss them. One idea per slide, big photo, hardly any text.\n\nJonas: I say \"sort of\" constantly and look at the laptop. Mei: explain the curve slowly, point to the axes, then say what it means. Put the result at minute 2, not at 11.\n\nLikely questions: what about predators, why 200 m, does it apply elsewhere. Have a spare slide for each. Content follows the [[Abstract for Lisbon]] quite closely.",
-    "topics": [
-     "conference"
-    ],
-    "tags": [
-     "conference"
-    ],
-    "createdAt": 1794636000000
-   },
-   {
-    "id": "n068",
-    "title": "Poster printing",
-    "body": "A0 portrait, check since some venues only take that way up. Print services need 3 working days and a pdf with fonts embedded. Fabric is £42 and folds in a suitcase, paper is £24 but then there's the stupid tube on the plane. Going for fabric.\n\nLayout: title readable from five metres, main finding in huge letters in the middle, three figures, QR code to the preprint. Under 300 words in total.\n\nSaw a great one last year with nearly nothing on it and it had a queue all evening. Take drawing pins, they always run out.",
-    "topics": [
-     "conference"
-    ],
-    "tags": [],
-    "createdAt": 1792238400000
-   },
-   {
-    "id": "n069",
-    "title": "People I met in Lisbon",
-    "body": "Sofia Almeida, runs a salt pan project near Aveiro, has ten years of nest data and wants to compare. Email her first! Henk from the Dutch institute, sceptical about my depth threshold, good questions, offered to share his code. A woman from the RSPB whose card I have lost, she mentioned a job coming up in autumn.\n\nAlso drank coffee with the editor, who said they'd welcome a short methods piece.\n\nWrite to all of them this week with one specific thing each. Waiting a month makes it awkward. Came from the talk, see [[Talk rehearsal notes]].",
-    "topics": [
-     "conference"
-    ],
-    "tags": [
-     "conference"
-    ],
-    "createdAt": 1789840800000
-   },
-   {
-    "id": "n070",
-    "title": "Lisbon expenses claim",
-    "body": "Flight 164, hotel 4 nights at 88, registration 240, airport metro 3.30, poster 42. Meals are per diem 35 a day and no receipts needed, but the dinner on the last night isn't claimable as it was included, which I only found out later.\n\nClaim inside 30 days. Form wants the cost code (ask Priscilla) and the exchange rate printed from the day of purchase. Society travel bursary covers 300, the department does the rest up to 500.\n\nScan everything tonight, the hotel receipt is already fading. Total comes to about 840.",
-    "topics": [
-     "conference"
-    ],
-    "tags": [
-     "conference",
-     "funding"
-    ],
-    "createdAt": 1795219200000
-   },
-   {
-    "id": "n071",
-    "title": "Small grant draft",
-    "body": "British Ornithologists fund, max £2,500, closes 1 March. Asking for four extra loggers (4 x 310), travel for 20 visits, and camera batteries. Two pages only.\n\nOpening line should say what they get, not what I want. \"Waders are losing nests; this will tell managers how much water stops it\". Then design, then timetable, then cost table.\n\nSuccess rate was about one in four last year. Referee: Ingrid, plus someone outside the uni. Let Martin read it since he was on the panel. Leave a whole week for the finance office.",
-    "topics": [
-     "grants"
-    ],
-    "tags": [
-     "grants",
-     "writing"
-    ],
-    "createdAt": 1792821600000
-   },
-   {
-    "id": "n072",
-    "title": "Budget justification",
-    "body": "Every line needs a why. Not \"travel £900\" but 20 return trips x 100 miles x 45p. Equipment under 10k doesn't need three quotes. Consumables: batteries, desiccant, waterproof paper.\n\nStaff time: my own can't be charged, but a casual assistant for 15 days at grade 4 can, and don't forget on-costs which add about 22%. No contingency line allowed, so build prices on the high side, honestly.\n\nVAT!! Forgotten last time and I was 20% short. Finance has to sign off the sheet, they like it in their template. Belongs with [[Small grant draft]].",
-    "topics": [
-     "grants"
-    ],
-    "tags": [
-     "grants",
-     "funding"
-    ],
-    "createdAt": 1790424000000
-   },
-   {
-    "id": "n073",
-    "title": "Rejection from the society",
-    "body": "Not funded. Scored 4, 4, 2 out of 5. Reviewer two thinks the sample's too small to say anything and that the outcomes are \"incremental\". Stung for a day or so. Went for a swim, reread it, and he has a point about the power analysis.\n\nThe other two were warm, \"timely and well designed\". Feedback says resubmission is welcome in the autumn round.\n\nTo change: add simulation showing what 18 sites can detect, name a partner who'll use it, shorten the background. Ingrid has a folder of forty of these. Comforting actually.",
-    "topics": [
-     "grants"
-    ],
-    "tags": [],
     "createdAt": 1795802400000
    },
    {
-    "id": "n074",
-    "title": "Fellowship ideas after the PhD",
-    "body": "Options: Leverhulme early career (3 yrs, needs 50% match from the host), Marie Curie (have to move country, deadline in Sept, Sofia in Portugal could host), NERC independent fellowship, too early for me I think.\n\nNeed a project that's clearly mine and not a chapter 6 of Ingrid's work. Rough idea: do artificial wetlands act as traps during drought? Use satellite data over ten yrs.\n\nWant at least two papers out before applying. Talk to the research office in April, they run a writing retreat. Plan B: the consultancy job.",
+    "id": "n026",
+    "title": "A pulley strain and the rehab plan",
+    "body": "Heard a pop in the ring finger on a small crimp. No bruising, but the side of the joint was tender and swollen for days. The physio thinks an A2 pulley strain: common for climbers who load crimps cold, especially when tired. She said no pulling hard with that hand and no campus board for a good while.\n\nRehab is boring on purpose. Start with gentle open-hand loading, range of motion, and rice bucket work. Begin with light activity and gradually add load if the swelling stays quiet. Tape a supportive H shape when returning. Finger tendons recover slowly, so the plan is easy routes and footwork for weeks. Meanwhile restart easy rotation work from [[Opposite muscles for overhangs]].",
     "topics": [
-     "grants"
+     "climbing"
     ],
     "tags": [
-     "funding",
-     "grants"
-    ],
-    "createdAt": 1793404800000
-   },
-   {
-    "id": "n075",
-    "title": "Impact statement wording",
-    "body": "Panel wants to know what changes as a result. Avoid \"will inform policy\", everybody writes that. Name people: the warden at the reserve decides the sluice setting each April, and at present she goes by gut feeling. A one page chart with depth against nest success would let her choose.\n\nSecond group: farmers in stewardship schemes, paid for wet features without any target depth.\n\nEvidence of demand: quote from her email (ask permission). How we'd measure it: are they using it 12 months later? Goes in section 5 of [[Small grant draft]].",
-    "topics": [
-     "grants"
-    ],
-    "tags": [
-     "grants"
-    ],
-    "createdAt": 1791007200000
-   },
-   {
-    "id": "n076",
-    "title": "Plot 14 first year plan",
-    "body": "Half of it is couch grass so be realistic: clear two beds, cover the rest in cardboard and black plastic until spring. Bed one: potatoes, they break up the soil. Bed two: broad beans now, courgettes after. Rhubarb along the fence, it's already there and looks immortal.\n\nRent £46 a year, water's on from April to October. Committee inspects in June and wants 50% cultivated.\n\nNeighbour Beryl has been there 31 years and says don't dig when it's wet. She gave me a bag of raspberry canes too. Lovely.",
-    "topics": [
-     "allotment"
-    ],
-    "tags": [
-     "garden"
-    ],
-    "createdAt": 1796385600000
-   },
-   {
-    "id": "n077",
-    "title": "Slugs versus lettuce",
-    "body": "Went down on Sunday, 24 little plants, came back on Tuesday to 5 stumps. Beer traps caught a dozen but there's an endless supply. Copper tape does nothing as far as I can tell. Eggshells, also a myth.\n\nWhat has worked: start them indoors until they're sturdy, go round with a torch at dusk and pick them off, keep the edges cut short, water in the morning and not the evening. Nematodes are good but £14 a go.\n\nBeryl grows hers in hanging baskets. Genius. Frogs would help so maybe a washing up bowl pond.",
-    "topics": [
-     "allotment"
-    ],
-    "tags": [
-     "garden"
-    ],
-    "createdAt": 1793988000000
-   },
-   {
-    "id": "n078",
-    "title": "Compost going slimy",
-    "body": "Wet, stinks of ammonia, and no heat at all. Too much grass and kitchen peelings, not enough brown stuff. Needs about half and half by volume: cardboard torn up, straw, dead leaves, shredded drafts of chapter one (very satisfying).\n\nTurn it every two weeks to let air in. Cover with old carpet to keep rain off. Should feel like a wrung out sponge.\n\nNo cooked food or we get rats, the committee sent a letter around. Ready in six months if hot, a year if I'm lazy. It'll be a year. For the beds in [[Plot 14 first year plan]].",
-    "topics": [
-     "allotment"
-    ],
-    "tags": [],
-    "createdAt": 1791590400000
-   },
-   {
-    "id": "n079",
-    "title": "Tomato blight",
-    "body": "Two warm wet days and it went through the lot. Brown patches on the leaves, dark streaks on the stems, then the fruit turns leathery. Eleven plants gone in a week. Potatoes two plots along had it first, the spores blow in.\n\nNothing cures it. Bin or burn the plants, don't compost them. Green ones that looked clean got made into chutney, 9 jars.\n\nNext time: a resistant variety like Crimson Crush, wider spacing, strip off low leaves, keep the foliage dry, or grow under cover. Beryl just nodded, she'd warned me.",
-    "topics": [
-     "allotment"
-    ],
-    "tags": [
-     "garden"
-    ],
-    "createdAt": 1796968800000
-   },
-   {
-    "id": "n080",
-    "title": "Seed order for spring",
-    "body": "Keep it to what we eat. Beetroot Boltardy, carrots (early Nantes, sow thin, fleece against fly), climbing beans Cobra, kale Nero, courgette x1 plant ONLY, we had 60 last summer and colleagues began avoiding me. Squash for storing. Sweet peas as they're pretty.\n\nAlready got: peas, rocket, radish, all in date. Share packets with Jonas since 300 cabbage seeds is silly.\n\nOrder before Feb, the good ones sell out. Budget £25. First sowing indoors is mid Feb for chillies on the radiator shelf. Nothing outside till the soil is warm.",
-    "topics": [
-     "allotment"
-    ],
-    "tags": [
-     "garden"
-    ],
-    "createdAt": 1794571200000
-   }
-  ]
- },
- {
-  "persona": "humanities-student",
-  "vocab": [
-   "novels",
-   "victorian",
-   "history",
-   "french-revolution",
-   "museum",
-   "internship",
-   "film",
-   "movies",
-   "italian",
-   "choir",
-   "poetry",
-   "writing",
-   "creative-writing",
-   "bookshop"
-  ],
-  "topics": [
-   "victorian-novels",
-   "french-revolution",
-   "museum-internship",
-   "film-club",
-   "italian",
-   "choir",
-   "creative-writing",
-   "bookshop-job"
-  ],
-  "notes": [
-   {
-    "id": "n081",
-    "title": "Jane Eyre and the red room",
-    "body": "Opening chapters. She's shut in the room where her uncle died and sees a light that might be a ghost, or might just be a lantern. Everything in it is red and white, hot and cold, a bit like her temper. She's ten and already knows it isn't fair.\n\nTutor: watch how often she gets enclosed afterwards. The school, Thornfield, then the marriage itself. And who else is locked upstairs?? So the opening is the whole book in small.\n\nQuote to learn: \"I resisted all the way\". Good first line for an essay.",
-    "topics": [
-     "victorian-novels"
-    ],
-    "tags": [
-     "novels",
-     "victorian"
-    ],
-    "createdAt": 1792173600000
-   },
-   {
-    "id": "n082",
-    "title": "Bleak House fog",
-    "body": "First page has hardly a full verb in it. Fog everywhere, up the river, down the river, in the lungs of the pensioners, and at the very heart of it sits the Lord Chancellor. So the murk is the law: nobody can see, nobody moves, the case eats all the money.\n\nTwo narrators, one present tense and angry, one past tense and modest (Esther, do I trust her modesty?).\n\n900 pages, I'm at 340. Read forty a day and I finish before reading week. Spontaneous combustion is coming, apparently.",
-    "topics": [
-     "victorian-novels"
-    ],
-    "tags": [
-     "victorian"
-    ],
-    "createdAt": 1789776000000
-   },
-   {
-    "id": "n083",
-    "title": "Middlemarch marriages",
-    "body": "Dorothea marries Casaubon because she wants a life of the mind and mistakes a footnote for a man. He's writing a Key to All Mythologies which will never be finished, and is already out of date as he can't read German. Painful.\n\nLydgate and Rosamond are the mirror: he thinks he's getting an ornament, she thinks she's getting rank. Both couples married an idea.\n\nEliot won't let me hate anyone. \"But why always Dorothea?\", and she swings round to him. Compare with the ending of [[Jane Eyre and the red room]] where love gets to win.",
-    "topics": [
-     "victorian-novels"
-    ],
-    "tags": [
-     "novels"
-    ],
-    "createdAt": 1795154400000
-   },
-   {
-    "id": "n084",
-    "title": "Sensation fiction lecture",
-    "body": "1860s craze: bigamy, poison, forged wills, all in a nice drawing room rather than a foreign castle. Wilkie Collins, Mary Elizabeth Braddon. Critics said they were preaching to the nerves, and bad for women particularly, naturally.\n\nSold in weekly parts, therefore the cliffhangers. Railway bookstalls mattered a lot, cheap editions for the journey.\n\nLady Audley is pretty, blonde, and pushes her husband down a well. Is she mad, or just poor and sensible? Lecturer clearly thinks the latter. Possible dissertation topic, ask about the periodicals in special collections.",
-    "topics": [
-     "victorian-novels"
-    ],
-    "tags": [],
-    "createdAt": 1792756800000
-   },
-   {
-    "id": "n085",
-    "title": "Essay plan: governesses",
-    "body": "2,500 words, due 9 Dec. Claim: she's frightening to these households since she has the manners of a lady and the wages of a maid, she belongs nowhere and sees everything.\n\nPara 1 adverts in The Times. Para 2 Jane with the guests, sitting in the window seat behind the curtain. Para 3 Becky Sharp as the bad version, who uses the position to climb. Para 4 Agnes Grey, the dullest but the truest.\n\nDon't just retell the plot, Dr Okafor wrote that in capitals last time. Starts out from [[Jane Eyre and the red room]].",
-    "topics": [
-     "victorian-novels"
-    ],
-    "tags": [
-     "victorian",
-     "writing"
-    ],
-    "createdAt": 1790359200000
-   },
-   {
-    "id": "n086",
-    "title": "Causes of 1789",
-    "body": "Debt first: the American war cost a fortune and half the state's income went on interest. Nobles mostly paid no tax and the parlements blocked any reform. Then the harvest of 1788 fails, hail in July, and bread in Paris eats up most of a labourer's wage.\n\nBut plenty of places had hunger and debt without this. What's new is the language, pamphlets saying the nation is the Third Estate.\n\nSeminar split: money people vs ideas people. I think bankruptcy opened the door, and ideas decided who walked through it.",
-    "topics": [
-     "french-revolution"
-    ],
-    "tags": [
-     "history",
-     "french-revolution"
+     "climbing",
+     "rehab"
     ],
     "createdAt": 1795737600000
    },
    {
-    "id": "n087",
-    "title": "The Terror essay",
-    "body": "Question: \"circumstance or ideology?\" Around 17,000 sentenced officially, maybe 40,000 dead in total. Most of them in the Vendée and Lyon, where there was civil war, and that helps the circumstance side.\n\nBut it speeds up in June 1794 AFTER the armies start winning, which doesn't fit. Law of 22 Prairial: no defence lawyers, only acquittal or death.\n\nMy line: war made it possible, the belief in hidden enemies made it endless. Read Tackett on fear and rumours. 3,000 words, footnotes in Chicago, sigh. Background from [[Causes of 1789]].",
+    "id": "n027",
+    "title": "Opposite muscles for overhangs",
+    "body": "Climbing is almost all pulling. Flexors and lats get strong while chest, triceps, wrist extensors and external rotators stay weak. That imbalance can pull shoulders forward and make elbows cranky. A short push routine twice a week is enough for me.\n\nPush-ups, ring rows, overhead press with light dumbbells, band external rotations, and wrist extensor raises. Keep the reps controlled and stop short of failure. For the shoulders, I do face pulls and scapular retractions before pulling sessions. This is not bodybuilding; it is maintenance. It also helped my finger rehab feel less lonely.",
     "topics": [
-     "french-revolution"
+     "climbing"
     ],
     "tags": [
-     "french-revolution",
-     "writing"
+     "climbing",
+     "rehab"
     ],
-    "createdAt": 1793340000000
-   },
-   {
-    "id": "n088",
-    "title": "Robespierre, sea-green incorruptible",
-    "body": "Lawyer from Arras, neat, powdered wig even when nobody wore one, lodged with a carpenter's family. In 1791 he argues against capital punishment. By 1794 he says virtue without terror is powerless. What happened in three years?\n\nMcPhee's biography makes him ill and exhausted instead of a monster. Absent for weeks before the end.\n\n8 Thermidor, makes a speech about traitors but won't name any, so everyone thinks it's them. Arrested the next day, jaw shattered, guillotined the day after. Never explain half a threat.",
-    "topics": [
-     "french-revolution"
-    ],
-    "tags": [
-     "french-revolution"
-    ],
-    "createdAt": 1790942400000
-   },
-   {
-    "id": "n089",
-    "title": "Women's march on Versailles",
-    "body": "5 October 1789. Starts at the markets over bread, several thousand walk 12 miles in the rain with pikes and a couple of cannon. By next day the royal family is in a coach to Paris, with loaves on spikes alongside. \"The baker, the baker's wife and the baker's boy\".\n\nIt did more than the Bastille in some ways, since the king never got away again.\n\nSources are a problem: most accounts are by men who were horrified. The 1790 inquiry has testimony by the women themselves, translated bits are in the Levy reader.",
-    "topics": [
-     "french-revolution"
-    ],
-    "tags": [
-     "history"
-    ],
-    "createdAt": 1796320800000
-   },
-   {
-    "id": "n090",
-    "title": "Revolutionary calendar",
-    "body": "They began time again at Year I. Twelve months with thirty days, named for weather and farming: Brumaire is fog, Thermidor heat, Ventôse wind. Week of ten days so only one rest day out of ten, and guess how popular that was with workers.\n\nEach day got a plant or a tool instead of a saint. My birthday is Turnip.\n\nLasted 12 years until Napoleon dropped it. Nice small example for a bigger point, they wanted to remake people's habits as well as laws. Handy for dates in [[The Terror essay]].",
-    "topics": [
-     "french-revolution"
-    ],
-    "tags": [],
-    "createdAt": 1793923200000
-   },
-   {
-    "id": "n091",
-    "title": "First day at the museum",
-    "body": "Ten weeks, Tuesdays and Thursdays. Met Farah (collections), Glen who has run the stores since 1994, and a volunteer called Maureen who really runs the place. Got a lanyard, gloves and a long speech about pencils only.\n\nThe building's bigger behind than in front, nine tenths of everything is never on show. Rows and rows of rolling shelves, it smells of wax and cardboard.\n\nMy project is a donation of household things from one family, about 200 objects, never listed. Bring lunch, the cafe's extortionate.",
-    "topics": [
-     "museum-internship"
-    ],
-    "tags": [
-     "museum",
-     "internship"
-    ],
-    "createdAt": 1791525600000
-   },
-   {
-    "id": "n092",
-    "title": "Cataloguing the Pike donation",
-    "body": "Each thing gets a number: year, donation, item, so 2026.14.1 and on. Then name, material, size in mm, condition, marks, photo with the scale and colour card. Use the approved word list, so \"pitcher\" isn't allowed, it has to be \"jug\".\n\n47 done of about 200, roughly 12 minutes per item. Mostly kitchen stuff: butter pats, flat irons, one terrifying meat mincer.\n\nBest so far is a tin with 31 buttons and a note, \"Arthur's coat\". No idea who he is. Ask the family. Follow on from [[First day at the museum]].",
-    "topics": [
-     "museum-internship"
-    ],
-    "tags": [
-     "museum"
-    ],
-    "createdAt": 1796904000000
-   },
-   {
-    "id": "n093",
-    "title": "Handling fragile textiles",
-    "body": "Training with the conservator. Clean dry hands are better than gloves for cloth, as you can feel what you're doing, but nitrile ones for anything metallic. Never lift by the shoulders. Slide a board underneath and move the board.\n\nPad folds with acid free tissue, refold in a different place each time. Light is the worst enemy, 50 lux and for months only. Then moths: bag it, freeze it for two weeks at -30, then let it warm up slowly.\n\nI was allowed to turn over a christening gown from 1871. Didn't breathe.",
-    "topics": [
-     "museum-internship"
-    ],
-    "tags": [
-     "museum"
-    ],
-    "createdAt": 1794506400000
-   },
-   {
-    "id": "n094",
-    "title": "Label writing is hard",
-    "body": "Farah's rules: 60 words at most, reading age of about 12, one idea, begin with what people can see. No \"utilised\". Would you say it aloud to a friend?\n\nMy first try at the mincer had 140 words and three dates. Final one: \"Every Monday, Sunday's roast went in the top.\" Then who turned the handle and why nothing was wasted. She laughed, which is success.\n\nPeople look at a panel for around ten seconds. Good training for essays honestly. Objects are from [[Cataloguing the Pike donation]].",
-    "topics": [
-     "museum-internship",
-     "creative-writing"
-    ],
-    "tags": [
-     "museum",
-     "writing"
-    ],
-    "createdAt": 1792108800000
-   },
-   {
-    "id": "n095",
-    "title": "Should the bronzes go back",
-    "body": "Staff discussion about the two Benin pieces in store. Bought at an auction in 1904, and they almost certainly came from the 1897 raid. Nobody argued they were fairly got. The argument was about how: loan, transfer of ownership, who exactly to, what the trustees can legally do.\n\nGlen, whom I'd guessed would be against, said \"they're not ours, are they\" and that was sort of that.\n\nA letter's being drafted to the commission in Nigeria. Compare to the Horniman, which handed over 72. I'd like to write on this for the heritage module.",
-    "topics": [
-     "museum-internship"
-    ],
-    "tags": [],
-    "createdAt": 1789711200000
-   },
-   {
-    "id": "n096",
-    "title": "Screening: Bicycle Thieves",
-    "body": "1948, De Sica, real streets and people who weren't actors. He needs it for the job, it's gone on day one, and they spend a Sunday looking. That's the whole plot and I was a wreck.\n\nThe bit in the restaurant with the rich kid eating mozzarella! And the ending, where he does the very thing that was done to him, and the boy takes his hand.\n\n32 people came, best turnout so far. Discussion went on til they threw us out. Also caught maybe one word in five of the Italian so that's progress.",
-    "topics": [
-     "film-club"
-    ],
-    "tags": [
-     "film"
-    ],
-    "createdAt": 1795089600000
-   },
-   {
-    "id": "n097",
-    "title": "Screening: Vertigo",
-    "body": "Half the room thought it was a masterpiece and the other half thought he should be in prison. Both right. He falls for someone who never existed and then bullies a real girl into the same grey suit and the same hair.\n\nGreen light everywhere whenever she appears. The zoom on the staircase where the floor seems to drop: camera rolls back while the lens pushes in.\n\nPriyanka says the film knows he's a creep, Joe says it doesn't. The letter scene is the key, since it lets us in on her secret early.",
-    "topics": [
-     "film-club"
-    ],
-    "tags": [
-     "movies"
-    ],
-    "createdAt": 1792692000000
-   },
-   {
-    "id": "n098",
-    "title": "Next term programme",
-    "body": "Theme voted: \"Houses\". Shortlist: The Haunting (63, not the remake), Parasite, Howl's Moving Castle, Grey Gardens, The Servant. One of them must be under 90 mins for the week before deadlines.\n\nLicence is about £90 a title from the distributor, so five is £450 and we have £380. Charge non members £3, sell popcorn.\n\nRoom is booked Wednesdays 7pm, the projector bulb is on its last legs, email AV again. Joe does posters. Nobody is allowed to suggest The Room as a joke. People liked [[Screening: Vertigo]] so one more oldie at least.",
-    "topics": [
-     "film-club"
-    ],
-    "tags": [
-     "film",
-     "movies"
-    ],
-    "createdAt": 1790294400000
-   },
-   {
-    "id": "n099",
-    "title": "Why subtitles not dubbing",
-    "body": "Had this out with Joe, who'd rather watch than read. My side: the voice is half of the performance, and with a dub you get a stranger speaking in an empty room. Breath, hesitation, all gone.\n\nHis side: you spend the whole time at the bottom of the frame and miss the picture. Also kids, and people with dyslexia, fair point.\n\nIn Italy everything gets dubbed and the voice artists are famous in their own right, same man does several Hollywood stars. Agreed to run captions for English ones as well from now on.",
-    "topics": [
-     "film-club"
-    ],
-    "tags": [],
     "createdAt": 1795672800000
    },
    {
-    "id": "n100",
-    "title": "Screening: Cleo from 5 to 7",
-    "body": "Agnès Varda, 1962. Almost real time, ninety minutes of her waiting to hear from the doctor. At the start everybody looks at her, and she looks in mirrors. Halfway through she pulls off the wig, goes out on her own, and begins to look at other people instead.\n\nClocks in every other shot. The soldier in the park is kind without wanting much.\n\nOnly 14 came, it rained, but three of them stayed to say it was the best so far. Put Varda's later documentaries on a list for summer.",
+    "id": "n028",
+    "title": "Rest days are training too",
+    "body": "Three hard climbing sessions a week is my limit. Tendons adapt slower than muscles, and the fingers feel fine right up until a snap. On rest days I walk, stretch gently, and sleep a full night. A hard session with bad sleep is a recipe for sloppy feet and bent elbows.\n\nEvery fourth week I take a lighter week: half the volume on easy problems. If a joint aches the next morning, that is feedback rather than weakness. I log sessions and note how fingers and shoulders feel. Food with enough protein and water helps recovery more than any supplement I have tried. A short push session is not a substitute for sleep.",
     "topics": [
-     "film-club"
+     "climbing"
     ],
     "tags": [
-     "film"
-    ],
-    "createdAt": 1793275200000
-   },
-   {
-    "id": "n101",
-    "title": "Passato prossimo vs imperfetto",
-    "body": "Finished thing, happened once: ho mangiato, sono andata. Background, habit, how it used to be: mangiavo, andavo sempre. \"Leggevo quando è arrivato\", I was reading (ongoing) when he arrived (bang).\n\nEssere for verbs of movement and change, and then the ending agrees: lei è andata, loro sono andati. I keep forgetting that. Sapere changes meaning: sapevo = I knew, ho saputo = I found out.\n\nTest on Monday. Do exercises 4 to 9, and write ten lines on when I was little, all of it will be imperfect.",
-    "topics": [
-     "italian"
-    ],
-    "tags": [
-     "italian"
-    ],
-    "createdAt": 1790877600000
-   },
-   {
-    "id": "n102",
-    "title": "Italian",
-    "body": "Evening class, Thursdays, level A2, taught by Signora Conti who claps when someone gets a subjunctive. Started because of nonna's letters, there's a shoebox of them and nobody left in the family can read them properly.\n\nGoal is to read one by summer without a dictionary. At the moment I get the weather, the food and the names. Her handwriting is another problem.\n\nTen minutes every day beats two hours on Sunday. App for words, podcast when walking, and one page of the workbook. Speaking is the weak part, find a partner.",
-    "topics": [
-     "italian"
-    ],
-    "tags": [
-     "italian"
-    ],
-    "createdAt": 1796256000000
-   },
-   {
-    "id": "n103",
-    "title": "Food words and false friends",
-    "body": "Peperoni are peppers, not sausage, so careful with the pizza. Preservativi aren't preservatives, oh no. Parenti = relatives, parents are genitori. Camera = room. Libreria is a bookshop and the library is biblioteca, I'd better know that one.\n\nMenu things: contorno side dish, al forno baked, vongole clams, aceto vinegar. Il conto, per favore.\n\nFlashcards with a picture rather than the English word seem to stick better. Twenty a week, go over the old ones on Sundays. Use these in the exchange, see [[Language exchange with Marco]].",
-    "topics": [
-     "italian"
-    ],
-    "tags": [
-     "italian"
-    ],
-    "createdAt": 1793858400000
-   },
-   {
-    "id": "n104",
-    "title": "Language exchange with Marco",
-    "body": "Found him on the noticeboard, he's doing engineering and wants to sound less formal. Tuesdays at 4 in the union cafe, thirty minutes his language, thirty mine, with a timer, or else we slide into English.\n\nFirst time I talked about my weekend and ran out of verbs inside two minutes. He's patient and corrects only the big things. Writes the rest on a napkin.\n\nLearned: boh (dunno), magari (if only), che palle (not for Signora Conti). Told him there's no logic to \"through, though, tough\". Next week: describe my town.",
-    "topics": [
-     "italian"
-    ],
-    "tags": [],
-    "createdAt": 1791460800000
-   },
-   {
-    "id": "n105",
-    "title": "Nonna's letters, first try",
-    "body": "Did one whole page! March 1958, she writes to her sister in Bari from Bedford, where he'd got work at the brick factory. It's cold, the bread is like a sponge, the neighbour lent her a coat. She says she's fine four times, so she's not fine.\n\nSome of it isn't standard, dialect probably, \"uagnone\" = boy. Signora Conti helped with three words.\n\nI want to make something of this. Maybe poems, with her lines left in the original. Keep scans of each, the paper is going at the folds. This was the whole point of [[Italian]].",
-    "topics": [
-     "italian",
-     "creative-writing"
-    ],
-    "tags": [
-     "italian"
-    ],
-    "createdAt": 1796839200000
-   },
-   {
-    "id": "n106",
-    "title": "Fauré Requiem notes",
-    "body": "Concert 22 Nov, St Mary's. I'm alto 2. Gentle, no big terrifying day of judgement, he called it a lullaby of death. Latin with Italian vowels, pure, no diphthongs: \"requi-em\" not \"requee-yum\".\n\nTricky spots: Offertoire, altos and tenors are in canon and very bare so any wobble is heard. Count in the Sanctus, entry after the harp. Libera Me, don't speed up in the loud part.\n\nMarks to put in: breath before \"luceat\", none after \"perpetua\". Learn pages 12 to 19 by heart as it's too dark to read.",
-    "topics": [
-     "choir"
-    ],
-    "tags": [
-     "choir"
-    ],
-    "createdAt": 1794441600000
-   },
-   {
-    "id": "n107",
-    "title": "Warm ups that help",
-    "body": "Lip trills up and down a fifth, the sillier the better. Humming with the jaw loose. \"Mee meh mah moh moo\" on one note, matching the colour. Sirens from bottom to top without a break. Yawn, then keep the space.\n\nBreathe low, hands on the ribs, out on a hiss for 20 counts, then 30. Shoulders stay down.\n\nSteam and water if there's a cold coming, no whispering as it's worse than talking. Ten minutes is enough. I noticed the top D is easier after doing this than without, every time.",
-    "topics": [
-     "choir"
-    ],
-    "tags": [
-     "choir"
-    ],
-    "createdAt": 1792044000000
-   },
-   {
-    "id": "n108",
-    "title": "Rehearsal 3 Nov",
-    "body": "Flat. Not all the time, just when it's quiet and slow, we sag. Helen had us sing the phrase a semitone up, then put it back, and that fixed it for a bit. \"Think upwards when the notes go down\".\n\nSeating altered, I'm beside Ruth now who is rock solid, so I can tune to her. Tenors down to three because of flu, somebody's husband may be drafted in.\n\nExtra session Saturday 10 to 1, bring lunch. Black folder, no exceptions. Work at home on page 31 of [[Fauré Requiem notes]], slowly, with the piano.",
-    "topics": [
-     "choir"
-    ],
-    "tags": [],
-    "createdAt": 1789646400000
-   },
-   {
-    "id": "n109",
-    "title": "Concert day logistics",
-    "body": "All black, sleeves past the elbow, no perfume as Dev is asthmatic. Be there at 2 for the run with the organ, tea at 5, doors 7, start 7.30. The church is freezing so thermals underneath.\n\nWalk on from the left, back row first. Phones off, not on silent, off. Stand when Helen raises her hand and not when the music begins.\n\nTickets £8, students £4, I've ten to sell and so far have sold them to mum. Afterwards pub, the Old Crown, table's booked. Bring cough sweets with no rustly wrapper.",
-    "topics": [
-     "choir"
-    ],
-    "tags": [
-     "choir"
-    ],
-    "createdAt": 1795024800000
-   },
-   {
-    "id": "n110",
-    "title": "Nerves before the solo",
-    "body": "Eight bars in the carol and I've thought about nothing else for a week. Throat closes, hands shake, and the breath goes up into my chest.\n\nRuth told me she's had it for 40 years and it never goes, you only stop minding. Her way: breathe out longer than in, feel both feet, look at the exit sign at the back, and sing to one kind person.\n\nPractised in front of the flat and that was worse than any audience. Did it in the end, slightly fast, didn't die. Mum filmed her thumb. After [[Concert day logistics]] it all blurred.",
-    "topics": [
-     "choir"
-    ],
-    "tags": [
-     "choir"
-    ],
-    "createdAt": 1792627200000
-   },
-   {
-    "id": "n111",
-    "title": "Workshop comments on Tide Table",
-    "body": "Poem about dad and the harbour. Everyone wanted the last stanza gone, as it explains what the rest already did. Annoyingly right. Title does a lot of work so I can lose \"the sea\" twice.\n\nSam liked \"the boats nodding like men who agree\". Tutor circled \"somehow\", \"just\" and \"shimmering\" and wrote: earn it.\n\nTry: shorter lines in the middle, put the phone call earlier, end on the rope. Don't touch it for a week, then read aloud. Send to the uni magazine by the 30th even if I hate it by then.",
-    "topics": [
-     "creative-writing"
-    ],
-    "tags": [
-     "poetry",
-     "creative-writing"
-    ],
-    "createdAt": 1790229600000
-   },
-   {
-    "id": "n112",
-    "title": "Villanelle attempt",
-    "body": "19 lines, two refrains, two rhymes. Five tercets and then a quatrain. The repeated lines have to mean something slightly different each time or it's just a song stuck in your head.\n\nBishop's One Art is the one to beat: \"the art of losing isn't hard to master\", and by the end you know it's a lie, thanks to \"(Write it!)\".\n\nMine's about moving house. Refrain A \"we left the kitchen until last of all\" works, B is weak. Need loads of words that rhyme with -all. Good discipline after the loose one in [[Workshop comments on Tide Table]].",
-    "topics": [
-     "creative-writing"
-    ],
-    "tags": [
-     "poetry"
+     "climbing",
+     "rehab"
     ],
     "createdAt": 1795608000000
    },
    {
-    "id": "n113",
-    "title": "Story idea: the lost property office",
-    "body": "A woman works in the basement of a big station. Umbrellas, a cello, one shoe, a set of teeth. She starts taking things home, just to look after them. One day a man comes in for something which she's been wearing.\n\nWhat does she want? To be asked for, I think. Keep it close third, present tense, hardly any backstory. 2,000 words.\n\nFirst line maybe: \"Nobody has ever come back for a left glove.\" Don't let it be twee. Nothing magical. Research: ring the actual TfL office, they do tours?",
+    "id": "n029",
+    "title": "Shoes, brushes and too much tape",
+    "body": "Shoes need to feel snug without crushing toes. Flat neutral shoes are fine for beginners and slabs; aggressive downturned shoes help steep overhangs but punish tired feet. Resole them before a hole reaches the rand. Brush holds with a soft brush and chalk your hands sparsely; caked chalk is slippery.\n\nMy bag has nail clippers, a skin file, finger tape scissors and a small brush. I tape a split fingertip but not every minor flapper, because tape changes how the skin sits. Avoid putting tape over wet skin if possible. Wash hands before taping to help it stick. The kit list is short; most gear upgrades can wait.",
     "topics": [
-     "creative-writing"
+     "climbing"
     ],
     "tags": [
-     "creative-writing"
+     "climbing"
     ],
-    "createdAt": 1793210400000
+    "createdAt": 1795543200000
    },
    {
-    "id": "n114",
-    "title": "Notebook: overheard",
-    "body": "\"I'm not saying he's dead, I'm saying he's not replied.\" Two women, number 14, Tuesday.\n\"You can't be allergic to Wales.\" Boy to his brother.\nMan on phone: \"Put the cat on. No. Put her ON.\"\nIn the queue at the chemist: \"She was beautiful till she was about sixty, and then she was magnificent.\"\n\nTutor says collect ten a week and don't tidy them up, real speech is never finished. People answer the question they wish they'd been asked. Use the third for a scene. The first one has to be an opening, surely.",
+    "id": "n030",
+    "title": "Projecting a boulder problem",
+    "body": "When a boulder feels impossible, it is usually several moves I cannot do yet. I stand back and read the holds, then break the problem into overlapping sections. Work the start, then start plus move two, then the crucial middle link. Find the crux move and ask whether the feet or body position is the real problem.\n\nWatch stronger climbers try it and compare beta, but don't copy blindly; limb length changes the sequence. Take long rests between attempts so the moves stay sharp. If two sessions bring no progress, leave it and come back with fresh skin. The point is to learn a sequence, not to grunt at it until tired.",
     "topics": [
-     "creative-writing"
+     "climbing"
     ],
     "tags": [],
-    "createdAt": 1790812800000
+    "createdAt": 1795478400000
    },
    {
-    "id": "n115",
-    "title": "Morning pages",
-    "body": "Three sides by hand before doing anything else, no stopping, no reading back. Mostly it's complaining, and what I dreamt, and lists. Then about once a week, near the bottom of page two, something turns up which I didn't know I thought.\n\nDay 18. Missed two. Handwriting is now a disgrace.\n\nThe point isn't to make anything good, it's to get the rubbish out so it isn't in the way later. The umbrella woman in [[Story idea: the lost property office]] came from one of these. Cheap notebook, or I get precious about it.",
+    "id": "n031",
+    "title": "Mould, emails and the council",
+    "body": "Black mould behind the shower again, and now creeping toward the window. The agency replied \"open a window\" to photos, but the window does not open, which is the actual issue. I sent written reports with dated photos on 4 November and 11 November. No answer to the second.\n\nThe student union advice line said keep everything in writing, give a clear fourteen-day deadline for repairs, and if nothing happens contact the council's environmental health team. Do not stop paying rent. Meanwhile wipe the wall with a proper mould remover rather than bleach, run the borrowed dehumidifier, and keep receipts. It all goes in one folder. This is why the checks in [[Viewing checklist for next year]] matter.",
     "topics": [
-     "creative-writing"
+     "student-flat"
     ],
     "tags": [
-     "writing",
-     "creative-writing"
+     "renting"
     ],
-    "createdAt": 1796191200000
+    "createdAt": 1795413600000
    },
    {
-    "id": "n116",
-    "title": "Till training",
-    "body": "Scan, total, card or cash, ask about the loyalty stamp, bag is 10p. Refund: needs the receipt, within 28 days, manager key for anything above £30. No receipt means exchange only. Gift cards have to be activated or the customer comes back furious on Boxing Day.\n\nCashing up: float is £150, count the notes twice, write the difference down even if it's 2p. I was £5 over and spent twenty minutes finding out why (a tote bag).\n\nIf it freezes turn it off and on, then call Deb. Never open the drawer without a sale.",
+    "id": "n032",
+    "title": "The shared bills spreadsheet",
+    "body": "Four of us in a flat. Winter energy is around 148 pounds a month, wifi 29, water 34, so roughly 53 each before anything else. I pay energy, Priya pays wifi, Tom pays water, and we settle the difference on the first of the month.\n\nTom was away for all of December and asked to pay less. Fair for the usage part, arguable for the fixed charges, so we agreed he skips half the energy and none of the others. We take a meter photo on the last day and drop it in the group chat. The TV licence is not needed because we only stream. Shared household stuff goes in a separate kitty.",
     "topics": [
-     "bookshop-job"
+     "student-flat"
     ],
     "tags": [
-     "bookshop"
+     "renting",
+     "budgeting",
+     "personal-finance"
     ],
-    "createdAt": 1793793600000
+    "createdAt": 1795348800000
    },
    {
-    "id": "n117",
-    "title": "Window display for October",
-    "body": "Deb's letting me do it. Ghost stories but no plastic pumpkins. Idea: a writing desk, candle (battery), letters spilling on the floor, books standing as if someone's just left. Titles: Woman in White, Turn of the Screw, Beloved, Shirley Jackson, some M. R. James.\n\nBlack cloth from the fabric place, £9. Nothing in direct sun as the covers fade in a fortnight.\n\nIt went up on the 2nd, and we sold 14 Jacksons in a week against two the month before. Man took a photo! Deb says I can do Christmas.",
+    "id": "n033",
+    "title": "Seven dinners for thirty pounds",
+    "body": "Sunday shop: ten eggs, red lentils, rice, frozen mixed vegetables, onions, carrots, oats, a bag of chicken thighs and two tins of tomatoes. Total came to 29.40 pounds. Dinners rotate between lentil dal, traybake veg with chicken, tomato rice with fried eggs, and a big pot of soup. Lunch is leftovers.\n\nThe trick is cooking one base and changing the sauce, otherwise by Wednesday everyone hates it. Keep frozen veg for the end of the week when fresh stuff has gone soft. Peanut butter is cheap calories, not a protein miracle. Compare that with six pounds a day on campus and the shared bills spreadsheet looks much friendlier.",
     "topics": [
-     "bookshop-job"
+     "student-flat"
     ],
     "tags": [
-     "bookshop"
+     "budgeting",
+     "personal-finance"
     ],
-    "createdAt": 1791396000000
+    "createdAt": 1795284000000
    },
    {
-    "id": "n118",
-    "title": "Customers of the week",
-    "body": "\"It's blue, and it was on the radio.\" Found it, somehow, felt like a detective. Lady who wants a novel where nobody dies and no one's unhappy, for her sister in hospital: gave her Barbara Pym. Small boy who paid for a shark encyclopaedia completely in 5ps and wouldn't be hurried.\n\nOne man told me fiction's a waste of time and then stayed for an hour reading it.\n\nAsk three questions: what did you last love, who is it for, do you want to cry. Works nearly always. A few lines are good enough for my overheard notebook.",
+    "id": "n034",
+    "title": "Viewing checklist for next year",
+    "body": "Start looking in January, not at the last minute when every decent place has gone. At a viewing, run the shower and flush the toilet. Check phone signal in every bedroom, look behind furniture for damp, count plug sockets and test every window. Ask the current tenants what the agency is like once the viewing agent is out of earshot.\n\nAlso ask whether the deposit goes into a protection scheme, what the energy rating is, who handles repairs and how quickly. Walk the route to campus at night. I will not take a ground-floor front bedroom again after this year. Put the answers in notes next to the photos so comparing flats is less of a blur.",
     "topics": [
-     "bookshop-job"
+     "student-flat"
+    ],
+    "tags": [
+     "renting"
+    ],
+    "createdAt": 1795219200000
+   },
+   {
+    "id": "n035",
+    "title": "Boiler error F1 at midnight",
+    "body": "The boiler showed F1 and went cold halfway through my shower. The manual says F1 is low pressure. The gauge under the boiler read 0.4 bar; it should be between 1 and 1.5 when cold. Two small black valves underneath feed the filling loop.\n\nOpen both slowly, watch the needle, close them at about 1.2, then press reset. Tom overfilled his once to nearly 3 bar, which is bad for the system. If the pressure drops again within a month there is probably a leak, so report it rather than topping it up forever. The engineer is booked for Thursday between eight and one, and somebody has to be home to let them in. Keep the landlord's email handy.",
+    "topics": [
+     "student-flat"
+    ],
+    "tags": [
+     "renting"
+    ],
+    "createdAt": 1795154400000
+   },
+   {
+    "id": "n036",
+    "title": "Housemate agreement on quiet hours",
+    "body": "We held a house meeting after the Great Pan Incident, when one frying pan sat in the sink for four days. New rules: wash up within twenty-four hours or the pan goes in a box outside your door. Cleaning rota rotates every Sunday across kitchen, bathroom and bins. Shared supplies go in a kitty, five pounds each.\n\nQuiet after eleven on weeknights, and guests staying more than two nights in a row need a heads-up. Thermostat stays at eighteen, boost only in morning and evening. Everyone signed the sheet, including Tom's drawing of a duck. It sounds silly, but written expectations make it easier to speak up without a fight.",
+    "topics": [
+     "student-flat"
     ],
     "tags": [],
-    "createdAt": 1796774400000
-   },
-   {
-    "id": "n119",
-    "title": "Stocktake weekend",
-    "body": "Saturday from six until nearly one, and Sunday morning. Work in pairs, one scans, one checks the shelf against the sheet. Around 11,400 items. Poetry was out by 23, either stolen or misfiled under gardening (found six there).\n\nDouble pay after ten, and pizza. Wear trainers, bring a jumper since the heating goes off.\n\nReturns go to the publisher in boxes of 20 kg at most, label on the short side. Things not sold in a year get sent back, it's a bit sad seeing what goes. I rescued two.",
-    "topics": [
-     "bookshop-job"
-    ],
-    "tags": [
-     "bookshop"
-    ],
-    "createdAt": 1794376800000
-   },
-   {
-    "id": "n120",
-    "title": "Rota and exam weeks",
-    "body": "On 12 hours now, Sat all day and Wed evening. Essays due 9 Dec and the exams are 12 to 23 Jan. Told Deb early and she was fine: down to Saturdays only from the 5th, then back up in Feb. Need to swap 20 Dec with Callum, he owes me for the half marathon.\n\nHoliday: I've 3.5 days left and they don't carry over. Payslip was wrong in Oct, missing the overtime from [[Stocktake weekend]], she's fixing it.\n\n£11.44 an hour x 8 = enough for food, not for books. Staff discount 30% is the trap.",
-    "topics": [
-     "bookshop-job"
-    ],
-    "tags": [
-     "bookshop"
-    ],
-    "createdAt": 1791979200000
+    "createdAt": 1795089600000
    }
   ]
  }

@@ -8,9 +8,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-// The order fixes the note ids and the calibration split: the last persona is
-// held out for the final numbers (README 9.4).
-const PERSONAS = ['cs-undergrad', 'grad-researcher', 'humanities-student'];
+// Single-persona sample workspace. Note ids and query ids are generated in
+// persona/note order, so keep this list ordered if personas are added later.
+const PERSONAS = ['cs-undergrad'];
 const LAST_DAY = Date.UTC(2026, 11, 15, 18);
 const HOUR = 3_600_000;
 
