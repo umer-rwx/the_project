@@ -4,6 +4,7 @@ export interface MapTheme {
   high?: boolean
   /** The fixed 8-colour cluster palette, also used in the legend. */
   clusters: string[]
+  small: string
   other: string
   ink: string
   surface: string
@@ -11,12 +12,12 @@ export interface MapTheme {
   edge: string
 }
 
-const clusters = ['#668aaf', '#c47d58', '#6a9b80', '#b79a46', '#bb7389', '#4e999b', '#9582b5', '#a48262']
+const clusters = ['#218676', '#c76b43', '#547cc8', '#a268b0', '#cb9534', '#418fa8', '#c65774', '#779343']
 const LIGHT: MapTheme = {
-  clusters, other: '#92998f', ink: '#272923', surface: '#f7f6f2', edge: '67,78,68',
+  clusters, small: '#648c94', other: '#828c82', ink: '#272923', surface: '#f7f6f2', edge: '67,78,68',
 }
 const DARK: MapTheme = {
-  clusters, other: '#848b83', ink: '#f2f0e9', surface: '#282c29', edge: '201,210,198',
+  clusters: ['#52c0ab','#eb986b','#80a1ec','#c696dc','#e2bc60','#66bcd8','#ea86a2','#a6c16c'], small: '#80a8af', other: '#9aa7a1', ink: '#f2f0e9', surface: '#282c29', edge: '201,210,198',
 }
 
 function subscribe(notify: () => void) {

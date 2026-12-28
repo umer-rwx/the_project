@@ -94,8 +94,8 @@ export function AddTagPopover({ noteId }: { noteId: string }) {
   return (
     <Popover.Root open={open} onOpenChange={changeOpen}>
       <Popover.Trigger asChild>
-        <Button variant="outline" size="icon-xs" aria-label="Add tag" title="Add tag">
-          <Plus />
+        <Button variant="outline" size="sm" className="gap-1 px-2 text-xs" aria-label="Add tag" title="Add tag">
+          <Plus /> Add tag
         </Button>
       </Popover.Trigger>
       <Popover.Portal>

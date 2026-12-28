@@ -1,3 +1,4 @@
+import { Tag } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { slugify } from '@/lib/text'
@@ -22,12 +23,12 @@ export function ProposalCard({ proposal, titles, names, disabled, submit }: Prop
 
   return (
     <Card>
-      <form aria-label={`Review proposed tag ${proposal.name}`} onSubmit={event => {
+      <form className="proposal-review" aria-label={`Review proposed tag ${proposal.name}`} onSubmit={event => {
         event.preventDefault()
         if (!disabled && !error) submit(proposal, edits)
       }}>
         <CardHeader>
-          <label className="text-base font-semibold" htmlFor={id}>New tag</label>
+          <label className="flex items-center gap-2 text-base font-semibold" htmlFor={id}><Tag className="size-4 text-primary" /> New tag</label>
           <Input id={id} value={name} disabled={disabled} aria-describedby={id + '-hint'}
             onChange={event => setName(event.target.value)} />
           <p id={id + '-hint'} aria-live="polite" className={error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
@@ -51,6 +52,7 @@ export function ProposalCard({ proposal, titles, names, disabled, submit }: Prop
           </fieldset>
         </CardContent>
         <CardFooter>
+          <span className="mr-auto text-xs text-muted-foreground">Apply to {noteIds.length} {noteIds.length === 1 ? 'note' : 'notes'}</span>
           <Button size="sm" type="submit" disabled={disabled || !!error}>Create tag and apply</Button>
           <Button size="sm" variant="ghost" type="button" disabled={disabled}
             onClick={() => submit(proposal)}>Dismiss</Button>

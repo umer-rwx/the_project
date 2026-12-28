@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AlertDialog } from 'radix-ui'
-import { ArrowLeft, Check, FileText, Loader2, Trash2, X } from 'lucide-react'
+import { ArrowLeft, PanelRight, Check, FileText, Loader2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { saveNote } from '@/db/repositories'
 import { useNote, useNoteTags, useNotes } from '@/db/hooks'
@@ -16,7 +16,7 @@ import { RelatedNotes } from '../components/RelatedNotes'
 import { WikilinkEditor, type LinkEditor } from '../components/WikilinkEditor'
 import { linkTargets } from '../lib/wikilinks'
 import { errorMessage, showError } from '../lib/actions'
-import { statusPercent, useEngineStatus } from '../lib/useEngineStatus'
+import { useEngineStatus } from '../lib/useEngineStatus'
 import { editorSession } from '../lib/editorSession'
 import { AddTagPopover } from '../components/AddTagPopover'
 import { Badge, Input, Kbd } from '../components/primitives'
@@ -68,6 +68,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
   const indexed = saveState === 'indexed' || (saveState === 'idle' && initial.embedding &&
     initial.textHash === hashText(draft.title + '\n' + draft.body))
   const deleting = saveState === 'deleting' || saveState === 'deleted'
+  const [showRelated, setShowRelated] = useState(true)
   const [confirming, setConfirming] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<LinkEditor>(null)
@@ -98,11 +99,9 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
     }
   }
 
-  const percent = statusPercent(engine.progress)
-
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto @min-[54rem]:flex-row @min-[54rem]:overflow-hidden">
-      <div className="flex min-w-0 shrink-0 flex-col @min-[54rem]:flex-1 @min-[54rem]:overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto @min-[56rem]:flex-row @min-[56rem]:overflow-hidden">
+      <div className="flex min-w-0 shrink-0 flex-col @min-[56rem]:flex-1 @min-[56rem]:overflow-hidden">
         <header className="flex shrink-0 flex-wrap items-center gap-2 min-h-16 border-b px-4 py-2">
           <Button variant="ghost" size="icon-sm" asChild>
             <Link to="/" aria-label="Back to all notes">
@@ -114,7 +113,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
             {!engine.modelReady ? (
               <span
                 className="hidden text-xs text-muted-foreground sm:inline"
-                title={engine.queued ? `Preparing semantic search: ${Math.round(percent)}%` : 'Retry MiniLM in the sidebar'}
+                title={engine.queued ? 'Preparing semantic search…' : 'Retry MiniLM in the sidebar'}
               >
                 keyword only
               </span>
@@ -125,6 +124,11 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
               ) : null}
               {saveState === 'indexed' && !engine.modelReady ? 'Saved' : labels[saveState]}
             </span>
+            <Button variant="ghost" size="sm" aria-expanded={showRelated} aria-controls="related-panel"
+              title={showRelated ? 'Hide related notes' : 'Show related notes'}
+              onClick={() => setShowRelated(value => !value)}>
+              <PanelRight /> {showRelated ? 'Hide related' : 'Show related'}
+            </Button>
             <AlertDialog.Root open={confirming} onOpenChange={open => {
               if (!deleting) setConfirming(open)
             }}>
@@ -155,7 +159,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
           </div>
         </header>
 
-        <div className="min-h-0 @min-[54rem]:flex-1 @min-[54rem]:overflow-y-auto">
+        <div className="min-h-0 @min-[56rem]:flex-1 @min-[56rem]:overflow-y-auto">
             <div className="document mx-auto w-full">
               <Input
                 ref={titleRef}
@@ -166,7 +170,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
                 className="document-title h-auto border-0 bg-transparent px-0 font-semibold tracking-tight shadow-none focus-visible:ring-0"
               />
 
-              <div className="mt-3 flex min-h-7 flex-wrap items-center gap-1.5">
+              <div className="mt-1.5 flex min-h-7 flex-wrap items-center gap-1.5">
                 {(noteTags ?? []).map((row) => {
                   if (!row.tag) return null
                   const auto = row.source === 'auto'
@@ -198,7 +202,7 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
                 <AddTagPopover noteId={noteId} />
               </div>
 
-              {indexed && engine.modelReady && (
+              {indexed && engine.modelReady && Boolean(draft.title.trim() || draft.body.trim()) && (
                 <TagSuggestions noteId={noteId} title={draft.title} isCurrent={isCurrent}
                   restoredEmbedding={saveState === 'idle' ? initial.embedding : undefined} onAuto={onAuto} />
               )}
@@ -214,9 +218,9 @@ function Editor({ noteId, initial, notes }: { noteId: string; initial: Note; not
         </div>
       </div>
 
-      <aside aria-label="Related notes" className="shrink-0 border-t bg-(--rail) p-4 @min-[54rem]:w-56 @min-[54rem]:overflow-y-auto @min-[54rem]:border-t-0 @min-[54rem]:border-l">
+      <aside id="related-panel" hidden={!showRelated} aria-label="Related notes" className="shrink-0 border-t bg-(--rail) p-4 @min-[56rem]:w-60 @min-[56rem]:overflow-y-auto @min-[56rem]:border-t-0 @min-[56rem]:border-l">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Related
+          Related notes
         </h2>
         {indexed && engine.modelReady && notes ? (
           <RelatedNotes noteId={noteId} notes={notes} targets={targets} body={draft.body}

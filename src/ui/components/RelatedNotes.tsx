@@ -61,26 +61,26 @@ export function RelatedNotes({ noteId, notes, targets, body, current, insert }: 
         const linked = unique && outgoing.has(name)
         const percent = Math.round(row.sim * 100)
         return (
-          <li key={note.id} className="space-y-2 py-4">
+          <li key={note.id} className="space-y-1 py-2.5">
             <button type="button" className="block w-full wrap-anywhere rounded text-left text-sm font-semibold hover:underline"
               title={title} onClick={() => {
                 if (current()) openRelated(noteId, note.id, index + 1, logEvent, navigate,
                   () => console.warn('Could not record related note visit'))
               }}>{title}</button>
-            <div className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
-              <ProgressBar className="h-1 w-16" label="Similarity" value={percent} />
-              <span><span className="sr-only">Similarity </span>{percent}%</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              {row.sharedTagIds.map(id => names.has(id) && (
-                <Badge key={id} variant="muted" className="truncate">#{names.get(id)}</Badge>
-              ))}
-              {row.linked && !linked && <span className="text-xs text-muted-foreground">Backlink</span>}
-              <Button variant="outline" size="sm" className="ml-auto h-6 px-2 text-xs"
+            <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+              <ProgressBar className="h-1 w-9" label="Similarity" value={percent} />
+              <span>Similarity {percent}%</span>
+              <Button variant="outline" size="sm" className="ml-auto px-1.5 text-xs"
                 disabled={linked || !unique} aria-label={`${linked ? 'Linked to' : 'Link to'} ${title}`}
                 onClick={() => { if (current() && unique && !linked) insert(note.title) }}>
                 {linked ? 'Linked' : 'Link'}
               </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1 empty:hidden">
+              {row.sharedTagIds.map(id => names.has(id) && (
+                <Badge key={id} variant="muted" className="truncate">#{names.get(id)}</Badge>
+              ))}
+              {row.linked && !linked && <span className="text-xs text-muted-foreground">Backlink</span>}
             </div>
             {!unique && <p className="text-xs text-muted-foreground">A unique, linkable title is required.</p>}
           </li>

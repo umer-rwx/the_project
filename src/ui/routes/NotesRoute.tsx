@@ -43,8 +43,8 @@ function NotesViewMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} title={label}>
-          {view === 'Compact' ? <List /> : <ListCollapse />}
+        <Button variant="ghost" size="sm" className="px-1.5 text-xs" aria-label={label} title={label}>
+          {view === 'Compact' ? <List /> : <ListCollapse />} {view}
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -123,8 +123,8 @@ function Onboarding({
         <span className="mb-1 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Notebook className="size-4" />
         </span>
-        <CardTitle className="text-lg">Start your workspace</CardTitle>
-        <CardDescription>Write your first note or explore 120 linked sample notes.</CardDescription>
+        <CardTitle className="text-lg">{busy ? 'Preparing your workspace' : 'Start your workspace'}</CardTitle>
+        <CardDescription>{busy ? 'You can open notes while indexing continues.' : 'Write your first note or explore 120 linked sample notes.'}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap gap-2">
@@ -242,12 +242,19 @@ export function NotesRoute() {
               onLoad={() => void load()}
             />
           ) : (
-            <div className="flex max-w-sm flex-col items-center gap-2 text-center text-muted-foreground">
-              <FileText className="size-7" />
-              <p className="text-sm font-medium text-foreground">Select a note</p>
-              <p className="text-xs">
-                Choose a note from the list, or press <Kbd>Ctrl/⌘ K</Kbd> to search all of them.
-              </p>
+            <div className="workspace-start w-full max-w-xl">
+              <p className="editorial text-3xl font-semibold">Pick up where you left off</p>
+              <p className="mt-2 text-sm text-muted-foreground">Open a recent note or press <Kbd>Ctrl/⌘ K</Kbd> to search your workspace.</p>
+              <div className="mt-7 divide-y border-y">
+                {notes.slice(0, 4).map(note => (
+                  <button key={note.id} onClick={() => navigate('/n/' + note.id)} className="flex w-full items-center gap-4 py-4 text-left hover:text-primary">
+                    <FileText className="size-4 shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{note.title || 'Untitled'}</span>
+                    <span className="text-xs text-muted-foreground">{relativeTime(note.updatedAt)}</span>
+                  </button>
+                ))}
+              </div>
+              <Button className="mt-6" onClick={() => void create()} disabled={busy}><Plus /> New note</Button>
             </div>
           )}
         </section>

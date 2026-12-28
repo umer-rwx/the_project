@@ -4,6 +4,7 @@ import { TagTree } from './TagTree'
 import { splitQuery } from '../lib/palette'
 import type { TagTreeData } from '../lib/tagTree'
 import {
+  ChevronDown,
   FileText,
   Inbox as InboxIcon,
   Loader2,
@@ -81,13 +82,13 @@ function ModelStatus() {
       <div className="flex items-center justify-between text-xs font-medium">
         <span className="flex items-center gap-1.5">
           <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
-          {percent >= 100 ? 'Preparing search' : 'Loading MiniLM'}
+          {Math.round(percent) >= 100 || !percent ? 'Preparing semantic search…' : 'Loading MiniLM'}
         </span>
-        <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
+        {percent > 0 && Math.round(percent) < 100 && <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>}
       </div>
-      <ProgressBar className="mt-1.5" value={percent} />
+      {percent > 0 && Math.round(percent) < 100 && <ProgressBar className="mt-1.5" value={percent} />}
       <p className="mt-1.5 text-xs leading-tight text-muted-foreground">
-        Keyword only — semantic search is unavailable until the model is ready.
+        You can keep writing and use keyword search.
       </p>
     </div>
   )
@@ -97,6 +98,8 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
   const query = useUiStore(state => state.paletteQuery)
   const openPalette = useUiStore((state) => state.openPalette)
   const { key } = useLocation()
+  const [tagsOpen, setTagsOpen] = useState(true)
+  const [tagQuery, setTagQuery] = useState('')
   const [expandedAt, setExpandedAt] = useState<string>()
   const expanded = expandedAt === key
 
@@ -117,7 +120,7 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
         <ModelStatus />
 
         <div className="shrink-0 px-3 pb-4 pt-5">
-          <div className="hidden items-center gap-2 px-1 @min-[48rem]:flex">
+          <div className="workspace-brand hidden items-center gap-2 px-1 @min-[48rem]:flex">
             <span className="flex size-5 items-center justify-center text-primary">
               <Notebook className="size-5" />
             </span>
@@ -137,16 +140,26 @@ export function Sidebar({ pendingCount, tree }: { pendingCount: number; tree?: T
         <nav aria-label="Main" onClick={event => {
             if ((event.target as Element).closest('a')) setExpandedAt(undefined)
           }} className="shrink-0 px-2 pb-3 @min-[48rem]:min-h-0 @min-[48rem]:flex-1 @min-[48rem]:overflow-y-auto">
-          <div className="space-y-0.5">
+          <div className="nav-heading">Workspace</div>
+          <div className="workspace-links space-y-1">
             <NavItem to="/" icon={<FileText className="size-4" />} label="All notes" end />
             <NavItem to="/inbox" icon={<InboxIcon className="size-4" />} label="Inbox" badge={pendingCount} />
             <NavItem to="/map" icon={<MapIcon className="size-4" />} label="Map" />
           </div>
 
-          <div className="mb-2 mt-6 border-t px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Tags
+          <div className="mx-2 mt-5 border-t pt-2">
+            <button type="button" className="nav-heading mx-0 flex w-full items-center justify-between rounded py-2 hover:bg-accent"
+              aria-expanded={tagsOpen} aria-controls="sidebar-tags" onClick={() => setTagsOpen(value => !value)}>
+              Tags <ChevronDown className={cn('size-4', !tagsOpen && '-rotate-90')} />
+            </button>
           </div>
-          <TagTree tree={tree} selected={splitQuery(query).filters} filter={name => openPalette('#' + name)} />
+          <div id="sidebar-tags" hidden={!tagsOpen}>
+            {!!tree?.roots.length && <div className="mx-3 mb-2">
+              <input type="search" value={tagQuery} onChange={e => setTagQuery(e.target.value)}
+                aria-label="Filter tags" placeholder="Filter tags…" className="min-h-8 w-full rounded border bg-transparent px-2 text-xs placeholder:text-muted-foreground" />
+            </div>}
+            <TagTree query={tagQuery} tree={tree} selected={splitQuery(query).filters} filter={name => openPalette('#' + name)} />
+          </div>
         </nav>
 
         <div className="shrink-0 border-t p-2">

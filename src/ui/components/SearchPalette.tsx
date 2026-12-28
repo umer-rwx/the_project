@@ -88,10 +88,11 @@ export function SearchPalette() {
   const target = effectiveMode(mode, engine.modelReady, text)
   const current = response?.query === query && (response.mode === target ||
     (response.mode === 'keyword' && target !== 'keyword' && response.result)) ? response : undefined
-  const hits = filterHits(current?.result?.hits ?? [], filters, tags ?? [])
+  const noteById = useMemo(() => new Map((notes ?? []).map((note) => [note.id, note])), [notes])
+  const hits = filterHits(current?.result?.hits ?? [], filters, tags ?? []).filter(hit => noteById.has(hit.noteId))
   const tagHits = current?.result?.tagHits ?? []
   const provisional = current && (current.preview || current.mode !== target)
-  const searching = Boolean(query.trim() && (!current || provisional))
+  const searching = Boolean(query.trim() && (!notes || !current || provisional))
   const ms = Math.round(current?.result?.ms ?? 0)
 
   const seqRef = useRef(0)
@@ -99,7 +100,6 @@ export function SearchPalette() {
   const restore = useRef<HTMLElement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const noteById = useMemo(() => new Map((notes ?? []).map((note) => [note.id, note])), [notes])
   const tagById = useMemo(() => new Map((tags ?? []).map((tag) => [tag.id, tag])), [tags])
 
   useEffect(() => {
@@ -280,9 +280,9 @@ export function SearchPalette() {
             <div className="shrink-0 border-b bg-muted/40 px-3 py-2">
               <div className="flex items-center justify-between text-xs font-medium">
                 <span>{engine.queued ? 'Keyword only — preparing semantic search' : 'Keyword only — retry MiniLM in the sidebar'}</span>
-                {engine.queued > 0 && <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>}
+                {engine.queued > 0 && percent > 0 && Math.round(percent) < 100 && <span className="tabular-nums text-muted-foreground">{Math.round(percent)}%</span>}
               </div>
-              {engine.queued > 0 && <ProgressBar className="mt-1.5" value={percent} />}
+              {engine.queued > 0 && percent > 0 && Math.round(percent) < 100 && <ProgressBar className="mt-1.5" value={percent} />}
             </div>
           ) : null}
 

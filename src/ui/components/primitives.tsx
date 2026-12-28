@@ -142,7 +142,7 @@ export function PageHeader({
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="editorial text-2xl font-semibold tracking-tight">{title}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
       {action}
